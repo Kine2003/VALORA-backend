@@ -84,6 +84,13 @@ try {
   });
   assert.equal(resultado.respuesta.status, 415);
 
+  for (const [cuerpo, estado] of [["null", 400], ["[]", 400], [JSON.stringify({ mensaje: "x".repeat(64000) }), 413]]) {
+    const peticion = await solicitar("/api/v1/cotizaciones", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: cuerpo,
+    });
+    assert.equal(peticion.respuesta.status, estado);
+  }
+
   const fecha = new Date(Date.now() + 86_400_000);
   const fechaTexto = fecha.toISOString().slice(0, 10);
   resultado = await solicitar("/api/v1/pedidos", {

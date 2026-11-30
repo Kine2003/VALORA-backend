@@ -1,5 +1,7 @@
 # Revisión de seguridad y operación
 
+Este documento recoge la revisión del 23 de noviembre. La [evaluación para la presentación](EVALUACION.md) incluye las comprobaciones posteriores de Prisma, permisos por recurso, pagos simulados y despliegue.
+
 Fecha: 23 de noviembre de 2026. Alcance: código y ejecución local; integración con una copia de PostgreSQL y revisión visual de la interfaz. No se ha ejecutado una prueba de penetración ni comprobado el despliegue remoto actualizado. Este informe no es una certificación OWASP.
 
 ## Controles y evidencia

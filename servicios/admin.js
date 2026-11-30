@@ -134,20 +134,14 @@ export async function pagarOrdenCliente(pool, usuario, id, metodo) {
     throw new SolicitudInvalida("Selecciona un método de pago válido.");
   }
   const metodoNormalizado = String(metodo).toUpperCase();
-  const {rows:[actual]}=await pool.query('SELECT s.estado,s.estado_pago FROM solicitud s JOIN cliente c USING(id_cliente) WHERE s.id_solicitud=$1 AND c.id_usuario=$2',[identificador,usuario.id]);
-  if(!actual||['CANCELADA','RECHAZADA','ENTREGADA'].includes(actual.estado)||actual.estado_pago==='PAGADO')throw new SolicitudInvalida('Esta orden no admite registrar otro pago.');
-  if (metodoNormalizado !== "EFECTIVO" &&
-      process.env.NODE_ENV === "production" &&
-      process.env.PAGO_SIMULADO !== "true") {
-    throw new SolicitudInvalida("Los pagos electrónicos requieren integración real con un proveedor.");
-  }
-  const fila = await pagarSolicitudCliente(pool, identificador, usuario.id, usuario.correo,
+  const fila = await pagarSolicitudCliente(pool, identificador, usuario.id,
     metodoNormalizado);
-  if (!fila) throw new SolicitudInvalida("La orden ya no existe o no pertenece a esta cuenta.");
+  if (!fila) throw new SolicitudInvalida("La orden no está disponible para este pago.");
   return {
     id: String(fila.id_solicitud),
     estado: fila.estado,
     estadoPago: fila.estado_pago,
+    simulado: true,
     metodoPago: fila.metodo_pago,
   };
 }

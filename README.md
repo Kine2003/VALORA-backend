@@ -1,56 +1,78 @@
-# Válora backend
+# Válora Catering Empresarial
 
-API Node.js 24+ y PostgreSQL para clientes, catálogo y operación de cocina. El frontend conserva su propio repositorio; este servidor lo entrega bajo el mismo origen para usar cookies protegidas.
+El cliente cotiza un servicio, arma un pedido por número de personas y consulta su avance. El personal trabaja con los mismos datos desde los paneles de ventas, compras, cocina, entregas y facturación. Render sirve la aplicación y la API bajo un mismo origen.
 
-## Inicio local
+[Abrir Válora](https://valora-api-9thl.onrender.com/) · [Frontend](https://github.com/Kine2003/VALORA-frontend) · [Diagrama MVC en SVG](arquitectura.svg) · [Evaluación y pruebas](EVALUACION.md)
 
-Ejecuta npm ci, npm run db:migrate y npm start en esta carpeta. Abre http://127.0.0.1:3001/. No hace falta iniciar otro servidor para ver el frontend.
+## Arranque local
 
-La configuración privada está en .env, excluida de Git. La API local usa valora_runtime, sin permisos para crear bases, roles o tablas; MIGRATION_DB_USER y MIGRATION_DB_PASSWORD identifican al propietario que migra. La base principal es valora. valora_operacion_pruebas es una copia para integración.
+Se necesitan Node.js 24 o superior, npm, Git y un servidor PostgreSQL. En una instalación nueva, crea la base vacía desde pgAdmin con un propietario dedicado. El backend admite una segunda cuenta con permisos de datos para la aplicación. En este equipo la base de trabajo se llama `valora` y la copia para pruebas, `valora_operacion_pruebas`.
 
-npm run db:seed solo es necesario en una instalación vacía, con ADMIN_CORREO y ADMIN_PASSWORD configurados. Conserva las cuentas y contraseñas existentes.
+1. Clona el backend y el frontend en carpetas hermanas con los nombres `VALORA-backend` y `VALORA-frontend`.
+2. En el backend, crea el archivo privado `.env`. Para desarrollo usa `NODE_ENV=development`, `PORT=3001`, `APP_ORIGIN=http://127.0.0.1:3001` y `FRONTEND_DIR=../VALORA-frontend`. Pon la conexión de la aplicación en `DATABASE_URL` y la del propietario en `MIGRATION_DATABASE_URL`. También puedes usar `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `MIGRATION_DB_USER` y `MIGRATION_DB_PASSWORD`.
+3. Genera una clave con `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"` y guárdala en `JWT_SECRET`. Para crear la primera cuenta administrativa, configura `ADMIN_CORREO` y una `ADMIN_PASSWORD` privada.
+4. Desde el backend ejecuta los comandos siguientes. En una instalación con cuentas y catálogo existentes, basta con instalar, migrar e iniciar.
 
-## Acceso y administración
+```sh
+npm ci
+npm run db:migrate
+npm run db:seed
+npm start
+```
 
-El JWT de acceso y el token de renovación viajan en cookies HttpOnly. El navegador conserva solo el usuario público en memoria. El acceso vence a los 15 minutos y la familia de renovación a los siete días, con rotación y revocación. Las cookies son Secure en producción. Las escrituras requieren Origin permitido y application/json, también desde Postman.
+Abre [la aplicación local](http://127.0.0.1:3001/) y [la comprobación de PostgreSQL](http://127.0.0.1:3001/api/v1/salud). Login y escrituras deben salir del mismo origen configurado, incluido el puerto.
 
-Las personas se guardan en usuario, con permisos en rol y usuario_rol. El registro asigna USUARIO y CLIENTE como alias compatible. ADMINISTRADOR tiene acceso completo; CATALOGO, OPERACIONES y FINANZAS limitan las operaciones disponibles. Las nuevas cuentas requieren contraseñas de 15–128 caracteres. Las cuentas anteriores conservan su acceso y sus hashes se actualizan al entrar correctamente.
+## Arquitectura
 
-Las 29 tablas originales se agrupan en Personas y acceso, Cocina y catálogo, Pedidos y contratos, Inventario y compras, y Facturación. El editor avanzado admite campos declarados por el servidor. Los secretos, movimientos de inventario y documentos emitidos tienen controles específicos.
+| Ruta | Responsabilidad |
+| --- | --- |
+| `servidor.js` | Conecta PostgreSQL, Prisma, servicios y servidor HTTP. |
+| `rutas/`, `controladores/`, `middleware/` | Selección de recurso y versión, contrato HTTP, autenticación, origen y lectura de JSON. |
+| `modulos/` | Un módulo por tabla. Las rutas de negocio entran por su controlador y delegan al modelo. Los recursos internos tienen operaciones restringidas. |
+| `servicios/` | Reglas que cruzan tablas, como guardar un pedido, recibir una compra, producir porciones o emitir una factura. |
+| `modelos/`, `repositorios/`, `datos/` | Acceso a datos, consultas parametrizadas, transacciones y cliente Prisma. |
+| `prisma/`, `sembrar.js` | Modelo relacional, historial de migraciones y carga inicial del catálogo. |
 
-## Cocina
+El catálogo de servicios se consulta con Prisma Client. Cocina, gestión y otros flujos que necesitan bloqueo de filas o consultas entre varias tablas usan también SQL parametrizado con PostgreSQL. El migrador comprueba la estructura antes de adoptar una instalación anterior. En una base vacía aplica el historial completo. La semilla conserva las cuentas existentes y se puede repetir.
 
-Crea platos, asigna ingredientes por porción, registra compras por lote y consulta capacidad. Las unidades base son G, ML y UNIDAD: un kilogramo se registra como 1000 G. La planificación conjunta suma ingredientes compartidos; las capacidades individuales no se suman. Registrar producción descuenta stock por lotes con transacción e idempotencia.
+## API v1
 
-Las 207 opciones existentes se conservan. Sus recetas permanecen pendientes hasta introducir cantidades reales. Los pagos son una demostración: PAGO_SIMULADO=false deshabilita los pagos electrónicos simulados en producción. No hay integración bancaria ni facturación electrónica del SRI.
+| Operación | Ruta y contrato |
+| --- | --- |
+| Comprobar servicio y consultar catálogo | `GET /api/v1/salud`, `/api/v1/servicios`, `/api/v1/productos` |
+| Registro y acceso | `POST /api/v1/auth/registro` o `/api/v1/auth/login`. El login recibe `{"correo":"…","password":"…"}` y entrega cookies de sesión. |
+| Consultar o cerrar sesión | `GET /api/v1/auth/sesion`; `POST /api/v1/auth/renovar` o `/api/v1/auth/logout`. |
+| Cotizar y pedir | `POST /api/v1/cotizaciones`, `POST /api/v1/pedidos`. Un pedido requiere sesión. El servidor calcula el importe con su catálogo. |
+| Ver pedidos propios y simular pago | `GET /api/v1/cuenta/solicitudes`, `POST /api/v1/cuenta/ordenes/:id/pago` |
+| Consultar o modificar una tabla | `GET /api/v1/admin/gestion` devuelve las tablas, campos y acciones del usuario. GET y POST operan en la colección `/api/v1/admin/tablas/:tabla`. GET, PATCH y DELETE identifican el registro por los segmentos de su clave. Ejemplos y métodos permitidos en la [matriz de módulos](modulos/README.md). |
+| Cocinar y abastecer | `GET /api/v1/admin/cocina`; `POST /api/v1/admin/cocina/platos`, `recetas`, `compras`, `planificar` y `produccion`. |
+| Trabajar por cargo | `GET /api/v1/equipo/panel` entrega la jornada y las acciones del cargo. La API verifica el permiso cuando se ejecuta cada acción. |
+| Facturar | `POST /api/v1/admin/facturas/:id/emitir` y `/anular` comprueban el estado del documento. |
 
-## API bajo /api/v1
+Las escrituras usan JSON y el encabezado `Origin` configurado. El acceso JWT dura 15 minutos. Las cookies HttpOnly protegen ambos tokens y son Secure en producción. El servidor rota el token de renovación y revoca la familia de sesión cuando corresponde. Consulta los [permisos por cargo](ROLES.md) y la [revisión de seguridad](SEGURIDAD.md).
 
-- POST auth/login, auth/registro, auth/renovar y auth/logout; GET auth/sesion.
-- GET productos y servicios; POST pedidos y cotizaciones.
-- GET cuenta/solicitudes, con detalle de los pedidos propios.
-- GET admin/gestion y GET/POST/PATCH/DELETE admin/tablas/:tabla. PATCH y DELETE reciben clave; POST y PATCH reciben valores.
-- POST admin/usuarios y admin/sesiones/:id/revocar.
-- GET admin/cocina y POST admin/cocina/platos, recetas, compras, produccion y planificar.
-- POST admin/facturas/:id/emitir y anular.
+## Reglas para la demostración
+
+Una receta expresa ingredientes por porción en gramos, mililitros o unidades. Por ejemplo, registra un kilo de arroz como 1000 g. Si dos platos comparten arroz, la planificación conjunta calcula el consumo de ambos antes de registrar producción. La compra recibe lotes y la producción descuenta existencias por vencimiento en una transacción. Los platos del catálogo necesitan cantidades reales para calcular su capacidad.
+
+El checkout es una simulación. Tarjeta y transferencia dejan el estado de pago en `SIMULADO`. Efectivo deja el cobro pendiente. El estado de preparación del pedido y el estado de pago son independientes. La aplicación no procesa dinero ni emite comprobantes electrónicos del SRI.
 
 ## Pruebas
 
-npm run validate comprueba estructura y sintaxis. npm test no necesita una base. npm run test:db utiliza exclusivamente valora_operacion_pruebas y añade datos ficticios allí. El test opcional de cocina recibe COCINA_TEST_DATABASE_URL y exige localhost y un nombre terminado en _pruebas. No se debe ejecutar sobre datos de producción.
+Usa `npm run validate`, `npm run prisma:validate` y `npm test` para validar código, esquema y contratos. Las pruebas de integración requieren una base local llamada `valora_operacion_pruebas`, migrada y sembrada, con credenciales en `DB_USER` y `DB_PASSWORD`. Ejecuta `npm run test:db` y `node scripts/cliente-db.test.mjs`. La prueba de cocina con existencias reales se activa con `COCINA_TEST_DATABASE_URL` apuntando a esa copia y `node --test scripts/cocina.test.mjs`. GitHub Actions prepara PostgreSQL desde cero para validar el procedimiento. La [guía de Prisma](prisma/README.md) detalla la adopción y la semilla.
 
-## Render
+Después de publicar, `node scripts/verificar-publicacion.mjs` comprueba la web y la API pública. La variable opcional `VALORA_REVISION_ESPERADA` permite exigir un commit concreto. Para verificar el personal, indica en `VALORA_ARCHIVO_EQUIPO` la ruta del archivo privado del propietario. Las cuentas de prueba entran y cierran sesión sin modificar pedidos o inventario. El script comprueba también las 29 tablas cuando recibe las credenciales del administrador en el entorno.
 
-Publica primero el frontend actualizado. frontend:build descarga su rama main; FRONTEND_REF permite fijar una rama o etiqueta. Luego publica el backend.
+## Despliegue en Render
 
-Build Command: npm ci && npm run frontend:build && npm run db:migrate
-Start Command: npm start
+El servicio sigue la rama `main` del backend. Publica primero el commit del frontend y guarda su SHA completo en `frontend-revision.txt`. Cada build descarga esa revisión. Así una corrección de interfaz y su API pueden salir juntas aunque vivan en repositorios distintos.
 
-Configura FRONTEND_DIR=./public, NODE_ENV=production, APP_ORIGIN con la URL HTTPS del servicio sin ruta, DATABASE_URL y una clave JWT_SECRET aleatoria. Para generar esta última utiliza node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))" y guárdala solo en Render.
+| Configuración | Valor |
+| --- | --- |
+| Build | `npm ci && npm run frontend:build && npm run db:migrate` |
+| Inicio | `npm start` |
+| Verificación | `/api/v1/salud` |
+| Aplicación | `NODE_ENV=production`, `FRONTEND_DIR=./public`, `APP_ORIGIN` igual a la URL HTTPS del servicio |
+| Secretos | `DATABASE_URL` para la API, `MIGRATION_DATABASE_URL` para el propietario y `JWT_SECRET` para firmar tokens |
 
-Usa un rol de datos para la API y MIGRATION_DATABASE_URL para el propietario que migra. La separación local de permisos no cambia la base remota. El certificado PostgreSQL se verifica; DB_SSL_CA admite una CA adicional si es necesaria. render.yaml contiene la plantilla.
-
-Comprueba salud, catálogo, acceso, permisos y cierre de sesión antes de anunciar el despliegue. GitHub Pages puede enlazar a la aplicación de Render. Nunca publiques .env, respaldos ni URLs con credenciales.
-
-La actualización se comprobó localmente; todavía no se ha publicado en GitHub ni aplicado al servicio remoto.
-
-Para esta configuración TLS estricta en Render utiliza la URL externa completa de PostgreSQL con su certificado administrado. La URL interna utiliza certificados autofirmados y no admite verificación completa según la [documentación de Render](https://render.com/docs/postgresql-creating-connecting). No cambies a rejectUnauthorized=false para ocultar un error de certificado. Esta decisión prioriza verificar la identidad del servidor y añade el recorrido de red de la conexión externa.
+La conexión PostgreSQL verifica el certificado. Configura el hostname completo con certificado válido para ambas URLs. Si usas una autoridad certificadora propia, indícala en `DB_SSL_CA`. Tras el despliegue, la cabecera `X-Valora-Revision` identifica el commit del backend que atiende la petición. [Conexiones PostgreSQL en Render](https://render.com/docs/postgresql-creating-connecting)

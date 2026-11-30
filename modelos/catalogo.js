@@ -1,11 +1,11 @@
 import { consultarServicios, consultarProductos, listarCatalogoAdmin } from "../repositorios/catalogo.js";
 
-export async function servicios(db) {
-  const { filas, incluidos } = await consultarServicios(db);
+export async function servicios(prisma) {
+  const filas = await consultarServicios(prisma);
   return {
     version: 3,
-    servicios: Object.fromEntries(filas.map(({ id, ...servicio }) => [
-      id, { ...servicio, incluye: incluidos.filter(item => item.id === id).map(item => item.descripcion) },
+    servicios: Object.fromEntries(filas.map(({ id_servicio, servicio_incluye, ...servicio }) => [
+      id_servicio, { ...servicio, incluye: servicio_incluye.map(item => item.descripcion) },
     ])),
   };
 }

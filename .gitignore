@@ -6,3 +6,4 @@ public/
 backups/
 users*.txt
 accesos-privados/
+generated/prisma/

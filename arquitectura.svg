@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="430" viewBox="0 0 1000 430" role="img" aria-labelledby="titulo desc">
+<title id="titulo">Arquitectura de Válora</title><desc id="desc">El navegador presenta las vistas. Los controladores de interfaz usan una API JSON bajo HTTPS. En Render las rutas aplican autenticación y autorización antes de acceder a los módulos y servicios. Prisma y pg comparten PostgreSQL.</desc>
+<rect width="1000" height="430" fill="#fcf9f2"/>
+<g font-family="system-ui,sans-serif" fill="#241e18">
+<text x="40" y="45" font-size="13" letter-spacing="2">VÁLORA / ARQUITECTURA</text>
+<text x="40" y="89" font-size="34" font-weight="650">De la pantalla a PostgreSQL</text>
+<g stroke="#8d723c" fill="none" stroke-width="3"><path d="M284 209h65m-9-8 9 8-9 8M646 209h65m-9-8 9 8-9 8"/></g>
+<g fill="#29241f"><rect x="40" y="137" width="244" height="148" rx="9"/><rect x="352" y="137" width="294" height="148" rx="9"/><rect x="714" y="137" width="246" height="148" rx="9"/></g>
+<g fill="#edcf91" font-size="13"><text x="58" y="166">CLIENTE</text><text x="372" y="166">SERVIDOR · RENDER</text><text x="734" y="166">DATOS</text></g>
+<g fill="#fff" font-size="23"><text x="58" y="204">Frontend MVC</text><text x="372" y="204">API REST /api/v1</text><text x="734" y="204">PostgreSQL</text></g>
+<g fill="#e7e0d7" font-size="14"><text x="58" y="237">Vista ⇄ controlador ⇄ modelo</text><text x="58" y="260">Sesión y estado del carrito</text><text x="372" y="237">Rutas, middleware JWT y permisos</text><text x="372" y="260">Controladores, módulos y servicios</text><text x="734" y="237">Prisma y consultas con pg</text><text x="734" y="260">Restricciones y transacciones</text></g>
+<text x="40" y="344" font-size="18">Ejemplo · El cliente confirma un pedido</text>
+<text x="40" y="377" font-size="15">El navegador envía la selección. El servidor comprueba el usuario, calcula el precio del catálogo</text>
+<text x="40" y="400" font-size="15">y guarda la cabecera, los detalles y los complementos dentro de la misma transacción.</text></g></svg>

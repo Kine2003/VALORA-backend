@@ -3,11 +3,12 @@ import { createServer } from "node:http";
 import { pathToFileURL } from "node:url";
 import { comprobarConexion, conectar } from "./datos/postgres.js";
 import { productos, servicios } from "./modelos/catalogo.js";
+import { crearPrisma } from "./datos/prisma.js";
 import { cotizar, guardarPedido } from "./servicios/solicitudes.js";
 import { cerrarSesion, iniciarSesion, obtenerSesion, registrarCliente, renovarSesion } from "./servicios/autenticacion.js";
 import { cabecerasSeguridad, validarOrigen } from './middleware/seguridad.js';
 import { configuracionJwt } from './lib/autorizacion.js';
-import { metadatosGestion,listarTabla,modificarTabla,crearCuentaAdmin,revocarSesionAdmin,cambiarFactura } from './servicios/gestion.js';
+import { metadatosGestion,listarTabla,obtenerFilaTabla,modificarTabla,crearCuentaAdmin,revocarSesionAdmin,cambiarFactura } from './servicios/gestion.js';
 import {consultarCocina,guardarReceta,registrarCompra,registrarProduccion,planificarCocina,crearPlato} from './servicios/cocina.js';
 import { servirFrontend } from './middleware/frontend.js';
 import {
@@ -27,7 +28,9 @@ import { json } from "./middleware/json.js";
 import { atenderApi } from "./rutas/api.js";
 
 export function crearServidor(serviciosApi) {
+  const revision = process.env.RENDER_GIT_COMMIT || "";
   return createServer(async (peticion, respuesta) => {
+    if (/^[a-f0-9]{40}$/u.test(revision)) respuesta.setHeader("X-Valora-Revision", revision);
     respuesta.setHeader("X-Content-Type-Options", "nosniff");
     respuesta.setHeader("X-Frame-Options", "DENY");
     respuesta.setHeader("Referrer-Policy", "no-referrer");
@@ -69,11 +72,11 @@ export function crearServidor(serviciosApi) {
   });
 }
 
-export function serviciosDeAplicacion(pool) {
+export function serviciosDeAplicacion(pool, prisma = crearPrisma(pool)) {
   const salud = () => comprobarConexion(pool);
   return {
       panelEquipo:u=>panelEquipo(pool,u), confirmarEntrega:(id,d,u)=>confirmarEntrega(pool,id,d,u),
-      salud, servicios: () => servicios(pool), productos: () => productos(pool),
+      salud, servicios: () => servicios(prisma), productos: () => productos(pool),
       cotizar: (datos, usuarioId) => cotizar(pool, datos, usuarioId),
       guardarPedido: (contacto, lineas, usuarioId) => guardarPedido(pool, contacto, lineas, usuarioId),
       iniciarSesion: (datos,contexto) => iniciarSesion(pool, datos,contexto),
@@ -83,6 +86,7 @@ export function serviciosDeAplicacion(pool) {
       renovarSesion: refresh => renovarSesion(pool,refresh),
       metadatosGestion: u=>metadatosGestion(pool,u),
       listarTabla:(t,p,u)=>listarTabla(pool,t,p,u),
+      obtenerFilaTabla:(t,c,u)=>obtenerFilaTabla(pool,t,c,u),
       modificarTabla:(t,m,d,u)=>modificarTabla(pool,t,m,d,u),
       crearCuentaAdmin:(d,u)=>crearCuentaAdmin(pool,d,u),
       revocarSesionAdmin:(id,u)=>revocarSesionAdmin(pool,id,u),

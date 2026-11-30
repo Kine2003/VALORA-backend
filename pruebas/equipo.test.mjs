@@ -47,7 +47,7 @@ test('all fifteen roles receive only authorized metadata tables',async()=>{
  const db={query:async()=>({rows:[]})};
  for(const rol of ROLES_EQUIPO){
  const m=await metadatosGestion(db,usuario([rol.codigo]));
- for(const section of m.secciones)for(const tabla of section.tablas){assert.notEqual(accesoTablaEquipo(usuario([rol.codigo]),tabla.nombre),null);assert.equal(tabla.eliminar,false);}
+ for(const section of m.secciones)for(const tabla of section.tablas){assert.notEqual(accesoTablaEquipo(usuario([rol.codigo]),tabla.nombre),null);assert.equal(tabla.eliminar,rol.codigo==='CONTADORA' && tabla.nombre==='detalle_factura');}
  }
 });
 

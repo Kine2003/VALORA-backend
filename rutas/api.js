@@ -1,7 +1,7 @@
-import { esCargo, permiteEquipo } from '../lib/equipo.js';
+import { rutasGestion } from '../modulos/rutas.js';
+import { autorizarRuta } from '../middleware/permisos.js';
 import { resolverVersion } from "../middleware/version-api.js";
 import { json, leerJson } from "../middleware/json.js";
-import { leerToken } from "../lib/autorizacion.js";
 import { recibirCotizacion, recibirPedido } from "../controladores/solicitudes.js";
 import { cerrarSesion, consultarSesion, recibirLogin, recibirRegistro, renovarSesion } from "../controladores/autenticacion.js";
 import {
@@ -45,12 +45,8 @@ const rutas = [
   [/^\/admin\/catalogo\/([a-z0-9-]+)$/u, { metodo: "PATCH", estado: 200, equipo: true, area:'cocina', ejecutar: editarProducto }],
   [/^\/admin\/catalogo\/([a-z0-9-]+)$/u, { metodo: "DELETE", estado: 200, equipo: true, area:'cocina', ejecutar: eliminarProducto }],
   [/^\/cuenta\/ordenes\/(\d+)\/pago$/u, { metodo: "POST", estado: 200, autenticado: true, ejecutar: pagarOrden }],
-  ["/admin/gestion", { metodo: "GET", equipo: true, ejecutar: (api,_d,_p,u)=>api.metadatosGestion(u) }],
-  [/^\/admin\/tablas\/([a-z_]+)$/u, {metodo:'GET',equipo:true,ejecutar:(api,_d,p,u,k)=>api.listarTabla(k[0],Object.fromEntries(new URL(p.url,'http://localhost').searchParams),u)}],
-  ...['POST','PATCH','DELETE'].map(metodo=>[/^\/admin\/tablas\/([a-z_]+)$/u,{metodo,equipo:true,ejecutar:(api,d,_p,u,k)=>api.modificarTabla(k[0],metodo,d,u)}]),
-  ['/admin/usuarios',{metodo:'POST',soloAdmin:true,estado:201,ejecutar:(api,d,_p,u)=>api.crearCuentaAdmin(d,u)}],
-  [/^\/admin\/sesiones\/(\d+)\/revocar$/u,{metodo:'POST',soloAdmin:true,ejecutar:(api,_d,_p,u,k)=>api.revocarSesionAdmin(k[0],u)}],
-  [/^\/admin\/facturas\/(\d+)\/(emitir|anular)$/u,{metodo:'POST',equipo:true,ejecutar:(api,_d,_p,u,k)=>api.cambiarFactura(k[0],k[1],u)}],
+  ["/admin/gestion", { metodo: "GET", equipo: true, tablas: true, ejecutar: (api,_d,_p,u)=>api.metadatosGestion(u) }],
+  ...rutasGestion,
   ['/admin/cocina',{metodo:'GET',equipo:true,area:'cocina',ejecutar:api=>api.consultarCocina()}],
   ['/admin/cocina/platos',{metodo:'POST',equipo:true,area:'cocina',estado:201,ejecutar:(api,d,_p,u)=>api.crearPlato(d,u)}],
   ...['recetas','compras','produccion','planificar'].map((recurso,i)=>['/admin/cocina/'+recurso,{metodo:'POST',equipo:true,area:i===0?'cocina':'inventario',ejecutar:(api,d,_p,u)=>api[['guardarReceta','registrarCompra','registrarProduccion','planificarCocina'][i]](d,u)}]),
@@ -83,32 +79,10 @@ export async function atenderApi(peticion, respuesta, ruta, api) {
     return true;
   }
 
-  let usuario = null;
-  const token = leerToken(peticion);
-  if (token && api.obtenerSesion) usuario = await api.obtenerSesion(token);
-  if (elegida.definicion.autenticado || elegida.definicion.soloAdmin || elegida.definicion.equipo) {
-    if (!usuario) {
-      json(respuesta, 401, { error: "Inicia sesión para continuar." });
-      return true;
-    }
-    if (elegida.definicion.soloAdmin && !usuario.roles.includes("ADMINISTRADOR")) {
-      json(respuesta, 403, { error: "Esta sección requiere una cuenta de administrador." });
-      return true;
-    }
-    if(elegida.definicion.equipo && !(elegida.definicion.ventas&&usuario.roles.some(r=>['VENTAS_MARKETING','JEFE_OPERACIONES'].includes(r))) && !(esCargo(usuario)&&(!elegida.definicion.area && (/^\/admin\/(gestion|tablas\/)/.test(version.recurso)||(/^\/admin\/facturas\//.test(version.recurso)&&permiteEquipo(usuario,'finanzas'))))) && !usuario.roles.some(r=>['ADMINISTRADOR','CATALOGO','OPERACIONES','FINANZAS'].includes(r))) {
-      json(respuesta,403,{error:'Esta sección requiere permisos de gestión.'});return true;
-    }
-    const area=elegida.definicion.area;
-    const permisosArea={cocina:['CATALOGO','OPERACIONES'],inventario:['OPERACIONES'],operaciones:['OPERACIONES'],pedidos:['OPERACIONES','FINANZAS']};
-    if(area && !(elegida.definicion.ventas&&usuario.roles.some(r=>['VENTAS_MARKETING','JEFE_OPERACIONES'].includes(r))) && !usuario.roles.includes('ADMINISTRADOR') && !permisosArea[area]?.some(r=>usuario.roles.includes(r))) {
-      json(respuesta,403,{error:'No tienes permiso para esta operación.'});return true;
-    }
-  }
-
-  if(elegida.definicion.ventas&&!usuario.roles.some(r=>['VENTAS_MARKETING','JEFE_OPERACIONES','ADMINISTRADOR','OPERACIONES'].includes(r))){json(respuesta,403,{error:'No tienes permiso para cambiar solicitudes.'});return true;}
-  if(elegida.definicion.cargo && !esCargo(usuario)&&!usuario?.roles?.includes('ADMINISTRADOR') || elegida.definicion.capacidad && !permiteEquipo(usuario,elegida.definicion.capacidad)) {json(respuesta,403,{error:'No tienes permiso para esta operación.'});return true;}
+  const usuario = await autorizarRuta(elegida.definicion, peticion, api);
   const conCuerpo = ["POST","PATCH","DELETE"].includes(peticion.method);
-  const datos = conCuerpo ? await leerJson(peticion) : undefined;
+  const sinCuerpo = elegida.definicion.cuerpoOpcional && !peticion.headers['transfer-encoding'] && !Number(peticion.headers['content-length']);
+  const datos = conCuerpo && !sinCuerpo ? await leerJson(peticion) : undefined;
   const cuerpo = await elegida.definicion.ejecutar(api, datos, peticion, usuario, elegida.parametros,respuesta);
   json(respuesta, elegida.definicion.estado ?? 200, cuerpo);
   return true;

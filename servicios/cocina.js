@@ -1,3 +1,4 @@
+import { operacionPrevia, registrarOperacion } from '../modulos/operacion_cocina/modelo.js';
 import { randomUUID } from 'node:crypto';
 import { capacidad, decimal, formato, planificar, porciones } from '../lib/cocina.js';
 import { SolicitudInvalida } from '../modelos/solicitud-invalida.js';
@@ -32,13 +33,13 @@ async function transaccion(pool, accion) {
 async function auditada(pool, tipo, datos, usuario, accion) {
   const referencia = texto(datos?.referencia, 80, 'Referencia');
   return transaccion(pool, async cliente => {
-    const previa = (await cliente.query('SELECT tipo,resultado,datos=$2::jsonb AS igual FROM operacion_cocina WHERE referencia=$1', [referencia, JSON.stringify(datos)])).rows[0];
+    const previa = await operacionPrevia(cliente, referencia, datos);
     if (previa) {
       if (previa.tipo !== tipo || !previa.igual) throw new SolicitudInvalida('La referencia pertenece a otra operación.');
       return previa.resultado;
     }
     const resultado = await accion(cliente);
-    await cliente.query('INSERT INTO operacion_cocina(referencia,tipo,id_usuario,datos,resultado) VALUES($1,$2,$3,$4,$5)', [referencia, tipo, id(usuario?.id), JSON.stringify(datos), JSON.stringify(resultado)]);
+    await registrarOperacion(cliente, referencia, tipo, id(usuario?.id), datos, resultado);
     return resultado;
   });
 }
@@ -75,7 +76,7 @@ export async function crearPlato(pool,datos,usuario) {
     if(conteo.n>=50)throw new SolicitudInvalida('Esta oferta admite hasta 50 platos de cada tipo; retira uno antes de añadir otro.');
     await db.query(`INSERT INTO opcion_paquete(id_opcion,id_paquete,id_tipo_comida,codigo,tipo,nombre,precio_adicional_centavos,alergenos_declarados)
       VALUES($1,$2,$3,$4,$5,$6,$7,$8)`,[idOpcion,paquete,tipoComida,codigo,datos.tipo,nombre,datos.precioAdicionalCentavos,alergenos]);
-    await db.query('INSERT INTO operacion_cocina(referencia,tipo,id_usuario,datos,resultado) VALUES($1,$2,$3,$4,$5)',[randomUUID(),'PLATO',id(usuario.id),JSON.stringify({idOpcion,nombre}),JSON.stringify({creado:true})]);
+    await registrarOperacion(db, randomUUID(), 'PLATO', id(usuario.id), {idOpcion,nombre}, {creado:true});
     return {idOpcion,creado:true,recetaPendiente:true};
   });
 }
@@ -96,7 +97,7 @@ export async function guardarReceta(pool, datos, usuario) {
     for (const ingrediente of ingredientes) await cliente.query('INSERT INTO composicion_opcion VALUES($1,$2,$3)', [opcion, ingrediente.id, ingrediente.cantidad]);
     await cliente.query('UPDATE opcion_paquete SET composicion_lista=$2 WHERE id_opcion=$1', [opcion, ingredientes.length ? 1 : 0]);
     const resultado = { idOpcion: opcion, guardado: true, pendiente: !ingredientes.length };
-    await cliente.query('INSERT INTO operacion_cocina(referencia,tipo,id_usuario,datos,resultado) VALUES($1,$2,$3,$4,$5)', [randomUUID(), 'RECETA', id(usuario?.id), JSON.stringify(datos), JSON.stringify(resultado)]);
+    await registrarOperacion(cliente, randomUUID(), 'RECETA', id(usuario?.id), datos, resultado);
     return resultado;
   });
 }

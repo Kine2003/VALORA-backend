@@ -207,23 +207,24 @@ export async function cambiarEstadoSolicitud(db, id, estado, idUsuario) {
   return rows[0] ?? null;
 }
 
-export async function pagarSolicitudCliente(db, id, idUsuario, correo, metodo) {
-  const pagado = metodo === "EFECTIVO" ? "PENDIENTE_PAGO" : "PAGADO";
+export async function pagarSolicitudCliente(db, id, idUsuario, metodo) {
+  const pagado = metodo === "EFECTIVO" ? "PENDIENTE_PAGO" : "SIMULADO";
   let consulta;
   let valores;
   if (metodo === "EFECTIVO") {
     consulta = `UPDATE solicitud s SET estado_pago=$1, metodo_pago=$2
       FROM cliente c
       WHERE s.id_solicitud=$3 AND s.tipo='PEDIDO' AND s.id_cliente=c.id_cliente
-        AND c.id_usuario=$4 AND s.estado NOT IN ('CANCELADA','RECHAZADA','ENTREGADA') AND s.estado_pago<>'PAGADO'
+        AND c.id_usuario=$4 AND s.estado NOT IN ('CANCELADA','RECHAZADA','ENTREGADA') AND s.estado_pago NOT IN ('PAGADO','SIMULADO')
       RETURNING s.id_solicitud, s.estado, s.estado_pago, s.metodo_pago, s.pagado_en`;
     valores = [pagado, metodo, id, idUsuario];
   } else {
     consulta = `UPDATE solicitud s SET estado_pago=$1, metodo_pago=$2,
-      pagado_en=CURRENT_TIMESTAMP(6), estado='CONFIRMADA'
+      pagado_en=CURRENT_TIMESTAMP(6), referencia_pago='SIMULADO-' || s.id_solicitud::text,
+      estado=CASE WHEN s.estado='EN_PROCESO' THEN s.estado ELSE 'CONFIRMADA' END
       FROM cliente c
       WHERE s.id_solicitud=$3 AND s.tipo='PEDIDO' AND s.id_cliente=c.id_cliente
-        AND c.id_usuario=$4 AND s.estado NOT IN ('CANCELADA','RECHAZADA','ENTREGADA') AND s.estado_pago<>'PAGADO'
+        AND c.id_usuario=$4 AND s.estado NOT IN ('CANCELADA','RECHAZADA','ENTREGADA') AND s.estado_pago NOT IN ('PAGADO','SIMULADO')
       RETURNING s.id_solicitud, s.estado, s.estado_pago, s.metodo_pago, s.pagado_en`;
     valores = [pagado, metodo, id, idUsuario];
   }

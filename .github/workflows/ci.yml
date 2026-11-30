@@ -14,6 +14,27 @@ jobs:
   validar:
     name: Validar API, código y dependencias
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: valora_operacion_pruebas
+          POSTGRES_USER: valora_ci
+          POSTGRES_PASSWORD: temporal_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U valora_ci -d valora_operacion_pruebas"
+          --health-interval 5s --health-timeout 3s --health-retries 15
+    env:
+      DB_HOST: 127.0.0.1
+      DB_NAME: valora_operacion_pruebas
+      DB_USER: valora_ci
+      DB_PASSWORD: temporal_ci
+      MIGRATION_DB_USER: valora_ci
+      MIGRATION_DB_PASSWORD: temporal_ci
+      ADMIN_CORREO: admin.ci
+      FRONTEND_DIR: ./public
     steps:
       - name: Descargar código
         uses: actions/checkout@v4
@@ -28,6 +49,20 @@ jobs:
         run: npm run validate
       - name: Probar endpoints de la API
         run: npm test
+      - name: Preparar base temporal con migraciones y catálogo
+        run: |
+          touch .env
+          export ADMIN_PASSWORD="$(openssl rand -hex 24)"
+          npm run db:migrate
+          npm run db:seed
+          npm run frontend:build
+      - name: Verificar flujos con PostgreSQL
+        env:
+          COCINA_TEST_DATABASE_URL: postgresql://valora_ci:temporal_ci@127.0.0.1:5432/valora_operacion_pruebas
+        run: |
+          npm run test:db
+          node --test scripts/cocina.test.mjs
+          node scripts/cliente-db.test.mjs
       - name: Verificar árbol de dependencias
         run: npm ls --all
       - name: Auditar dependencias

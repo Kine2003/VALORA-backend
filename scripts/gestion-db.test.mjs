@@ -29,6 +29,8 @@ try {
   assert.equal(meta.secciones.flatMap(s=>s.tablas).length,29);
   assert.ok(!JSON.stringify(meta).includes('password_hash'));
   const tablas=meta.secciones.flatMap(s=>s.tablas);
+  assert.equal(tablas.find(t=>t.nombre==='usuario_rol').editar,false);
+  assert.equal(tablas.find(t=>t.nombre==='detalle_factura').eliminar,true);
   assert.deepEqual(tablas.find(t=>t.nombre==='usuario').campos.find(c=>c.nombre==='correo').opciones,[]);
   assert.deepEqual(tablas.find(t=>t.nombre==='contrato').campos.find(c=>c.nombre==='direccion_servicio').opciones,[]);
   assert.deepEqual(tablas.find(t=>t.nombre==='detalle_factura').campos.find(c=>c.nombre==='cantidad').opciones,[]);
@@ -38,14 +40,14 @@ try {
   const creado=await modificarTabla(pool,'insumo','POST',{valores:{codigo:'i-'+sufijo,nombre:'Ingrediente prueba',unidad_base:'G',stock_minimo:'1',activo:1}},admin);
   const id=creado.fila.id_insumo;
   assert.ok(id);
-  const {rows:[oferta]}=await pool.query('SELECT id_paquete,id_tipo_comida FROM paquete_tipo_comida WHERE activo=1 ORDER BY id_paquete LIMIT 1');
+  const servicio=(await pool.query('SELECT id_servicio FROM servicio WHERE activo=1 ORDER BY id_servicio LIMIT 1')).rows[0].id_servicio;
+  const paquete={id:'prueba-'+sufijo,servicioId:servicio,nombre:'Paquete de prueba',descripcion:'Paquete de prueba de integración',imagen:'https://example.invalid/plato.jpg',imagenAlt:'Plato de prueba',etiqueta:'Prueba',activo:true,mostrarInicio:true,ordenInicio:100,tipoComida:'DESAYUNO',precioCentavos:1000,minPersonas:10,maxPersonas:100};
+  await crearProducto(pool,paquete);
+  const {rows:[oferta]}=await pool.query('SELECT id_paquete,id_tipo_comida FROM paquete_tipo_comida WHERE id_paquete=$1 AND activo=1',[paquete.id]);
   const nuevoPlato=await crearPlato(pool,{idPaquete:oferta.id_paquete,idTipoComida:oferta.id_tipo_comida,nombre:'Plato de prueba '+sufijo,tipo:'MENU',precioAdicionalCentavos:0},admin);
   const recetaNueva=(await consultarCocina(pool)).recetas.find(r=>r.idOpcion===nuevoPlato.idOpcion);
   assert.equal(recetaNueva.capacidad,null);assert.deepEqual(recetaNueva.ingredientes,[]);
   assert.ok(validarProductos(await productos(pool)).some(p=>p.ofertas.some(o=>o.menus.some(m=>m.id===nuevoPlato.idOpcion))));
-  const servicio=(await pool.query('SELECT id_servicio FROM servicio WHERE activo=1 ORDER BY id_servicio LIMIT 1')).rows[0].id_servicio;
-  const paquete={id:'prueba-'+sufijo,servicioId:servicio,nombre:'Paquete de prueba',descripcion:'Paquete de prueba de integración',imagen:'https://example.invalid/plato.jpg',imagenAlt:'Plato de prueba',etiqueta:'Prueba',activo:true,mostrarInicio:true,ordenInicio:100,tipoComida:'DESAYUNO',precioCentavos:1000,minPersonas:10,maxPersonas:100};
-  await crearProducto(pool,paquete);
   assert.ok(validarProductos(await productos(pool)).some(p=>p.id===paquete.id));
   await editarProducto(pool,paquete.id,{...paquete,precioCentavos:1500});
   assert.equal((await productos(pool)).productos.find(p=>p.id===paquete.id).ofertas[0].precioCentavos,1500);
@@ -62,12 +64,13 @@ try {
   const f1=await factura(),f2=await factura();
   const linea={id_factura:f1,id_detalle_solicitud:detalle.id_detalle,tipo_linea:'CATERING',descripcion:'Prueba',cantidad:10,precio_unitario_centavos:100,descuento_centavos:0,tasa_impuesto:0};
   const l1=await modificarTabla(pool,'detalle_factura','POST',{valores:linea},admin);
-  await modificarTabla(pool,'detalle_factura','POST',{valores:linea},admin);
+  const duplicada=await modificarTabla(pool,'detalle_factura','POST',{valores:linea},admin);
   await assert.rejects(cambiarFactura(pool,f1,'emitir',admin),/repetida/);
   await assert.rejects(modificarTabla(pool,'detalle_factura','PATCH',{clave:{id_detalle_factura:l1.fila.id_detalle_factura},valores:{id_factura:f2}},admin),/trasladar/);
-  await pool.query('DELETE FROM detalle_factura WHERE id_factura=$1 AND id_detalle_factura<>$2',[f1,l1.fila.id_detalle_factura]);
+  await modificarTabla(pool,'detalle_factura','DELETE',{clave:{id_detalle_factura:duplicada.fila.id_detalle_factura}},{...admin,roles:['CONTADORA']});
   assert.equal((await cambiarFactura(pool,f1,'emitir',admin)).estado,'EMITIDA');
   await assert.rejects(modificarTabla(pool,'detalle_factura','PATCH',{clave:{id_detalle_factura:l1.fila.id_detalle_factura},valores:{cantidad:20}},admin),/borrador/);
+  await assert.rejects(modificarTabla(pool,'detalle_factura','DELETE',{clave:{id_detalle_factura:l1.fila.id_detalle_factura}},admin),/borrador/);
   assert.equal((await cambiarFactura(pool,f1,'anular',admin)).estado,'ANULADA');
   assert.ok((await listarSolicitudes(pool)).every(s=>s.fechaEvento===null||/^\d{4}-\d{2}-\d{2}$/.test(s.fechaEvento)));
   servidor=crearServidor(serviciosDeAplicacion(pool));servidor.listen(0,'127.0.0.1');await once(servidor,'listening');
@@ -76,6 +79,65 @@ try {
   assert.equal(login.status,200);assert.equal((await login.clone().json()).token,undefined);
   const cookies=login.headers.getSetCookie().map(c=>c.split(';')[0]).join('; ');assert.match(cookies,/valora_access=/);
   assert.equal((await fetch(base+'/api/v1/admin/gestion',{headers:{Cookie:cookies}})).status,200);
+  const gestionar = (tabla, metodo = 'GET', datos) => fetch(base + '/api/v1/admin/tablas/' + tabla, {
+    method: metodo, headers: { Cookie: cookies, Origin: base, 'Content-Type': 'application/json' },
+    ...(datos ? { body: JSON.stringify(datos) } : {}),
+  });
+  for (const tabla of tablas) {
+    const respuesta = await gestionar(tabla.nombre);
+    assert.equal(respuesta.status, 200, tabla.nombre);
+    const pagina = await respuesta.json();
+    assert.ok(Array.isArray(pagina.filas) && pagina.tamano === 25, tabla.nombre);
+  }
+  for (const interna of ['auditoria_admin','operacion_cocina','limite_autenticacion']) {
+    assert.equal((await gestionar(interna)).status, 404);
+  }
+  const intento = await gestionar('kardex','POST',{ valores: { cantidad: 1 } });
+  assert.equal(intento.status, 405);
+  assert.equal(intento.headers.get('allow'), 'GET');
+  const identificacion = 'http-' + sufijo;
+  const alta = await gestionar('proveedor','POST',{ valores: { identificacion, razon_social: 'Proveedor de prueba' } });
+  assert.equal(alta.status,201);
+  const { id_proveedor } = (await alta.json()).fila;
+  const recurso = 'proveedor/' + id_proveedor;
+  assert.equal(alta.headers.get('location'), '/api/v1/admin/tablas/' + recurso);
+  assert.equal((await gestionar(recurso)).status, 200);
+  assert.equal((await gestionar('proveedor/9223372036854775807')).status, 404);
+  assert.equal((await gestionar('proveedor/invalid')).status, 400);
+  assert.equal((await gestionar('cliente/9223372036854775807','PATCH',{ valores: { nombre: 'Prueba' } })).status,404);
+  assert.equal((await gestionar('proveedor/9223372036854775807','DELETE')).status,404);
+  const rolAdmin = (await pool.query("SELECT id_rol FROM rol WHERE codigo='ADMINISTRADOR'")).rows[0].id_rol;
+  const rolCompuesto = 'usuario_rol/' + admin.id + '/' + rolAdmin;
+  const vinculo = await gestionar(rolCompuesto);
+  assert.equal(vinculo.status,200);
+  assert.equal((await vinculo.json()).fila.id_usuario, admin.id);
+  const metodoInvalido = await gestionar(rolCompuesto,'PATCH',{ valores: { id_rol:rolAdmin } });
+  assert.equal(metodoInvalido.status,405);
+  assert.equal(metodoInvalido.headers.get('allow'),'GET, DELETE');
+  const incluido = await gestionar('paquete_incluye','POST',{ valores: { id_paquete: paquete.id, orden: 2, descripcion: 'Incluido de prueba' } });
+  assert.equal(incluido.status,201);
+  const rutaIncluido = 'paquete_incluye/' + paquete.id + '/2';
+  assert.equal(incluido.headers.get('location'),'/api/v1/admin/tablas/'+rutaIncluido);
+  const modificado = await gestionar(rutaIncluido,'PATCH',{ valores: { descripcion:'Descripción corregida' } });
+  assert.equal(modificado.status,200);
+  assert.equal((await modificado.json()).fila.descripcion,'Descripción corregida');
+  assert.equal((await gestionar(rutaIncluido,'DELETE')).status,200);
+  assert.equal((await gestionar(rutaIncluido)).status,404);
+  const opcion = await gestionar('opcion_paquete/' + encodeURIComponent(nuevoPlato.idOpcion));
+  assert.equal(opcion.status,200);
+  assert.equal((await opcion.json()).fila.id_opcion,nuevoPlato.idOpcion);
+
+  assert.equal((await gestionar(recurso,'PATCH',{ valores: { razon_social: 'Nombre corregido' } })).status,200);
+  const lectura = await (await gestionar('proveedor?buscar='+identificacion)).json();
+  assert.equal(lectura.total,1);
+  assert.equal(lectura.filas[0].razon_social,'Nombre corregido');
+  const baja = await gestionar(recurso,'DELETE');
+  assert.equal(baja.status,200);
+  assert.equal((await baja.json()).fila.activo,0);
+  assert.deepEqual((await pool.query(
+    "SELECT accion FROM auditoria_admin WHERE id_usuario=$1 AND recurso='proveedor' AND clave->>'id_proveedor'=$2 ORDER BY id_auditoria",
+    [admin.id, String(id_proveedor)]
+  )).rows.map(r=>r.accion), ['POST','PATCH','DELETE']);
   assert.equal((await fetch(base+'/api/v1/admin/gestion')).status,401);
   assert.equal((await fetch(base+'/api/v1/admin/tablas/usuario',{method:'PATCH',headers:{Cookie:cookies,'Content-Type':'application/json',Origin:'https://evil.invalid'},body:'{}'})).status,403);
   const sesiones=await (await fetch(base+'/api/v1/admin/tablas/sesion_usuario',{headers:{Cookie:cookies}})).json();

@@ -19,6 +19,8 @@ for(const database of ['valora','valora_operacion_pruebas']) {
     await db.query(`GRANT CONNECT ON DATABASE ${database} TO ${rol}`);
     await db.query(`GRANT USAGE ON SCHEMA public TO ${rol}`);
     await db.query(`GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA public TO ${rol}`);
+    const {rows:[historial]}=await db.query("SELECT to_regclass('public._prisma_migrations') IS NOT NULL AS existe");
+    if(historial.existe)await db.query(`REVOKE ALL ON public._prisma_migrations FROM PUBLIC, ${rol}`);
     await db.query(`REVOKE UPDATE,DELETE ON auditoria_admin,operacion_cocina FROM ${rol}`);
     await db.query(`GRANT USAGE,SELECT ON ALL SEQUENCES IN SCHEMA public TO ${rol}`);
     await db.query(`ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT,INSERT,UPDATE,DELETE ON TABLES TO ${rol}`);

@@ -1,0 +1,508 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../generated/prisma"
+  previewFeatures     = ["partialIndexes"]
+  importFileExtension = "ts"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model auditoria_admin {
+  id_auditoria BigInt   @id @default(autoincrement())
+  id_usuario   BigInt
+  recurso      String   @db.VarChar(80)
+  accion       String   @db.VarChar(40)
+  clave        Json     @default("{}")
+  creado_en    DateTime @default(now()) @db.Timestamptz(6)
+  usuario      usuario  @relation(fields: [id_usuario], references: [id_usuario], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([id_usuario, creado_en(sort: Desc)], map: "ix_auditoria_actor_fecha")
+}
+
+model cliente {
+  id_cliente     BigInt      @id @default(autoincrement())
+  id_usuario     BigInt?     @unique(map: "uq_cliente_1")
+  nombre         String      @db.VarChar(120)
+  empresa        String?     @db.VarChar(180)
+  identificacion String?     @db.VarChar(30)
+  correo         String      @db.VarChar(254)
+  telefono       String      @db.VarChar(30)
+  creado_en      DateTime    @default(dbgenerated("CURRENT_TIMESTAMP(6)")) @db.Timestamp(6)
+  usuario        usuario?    @relation(fields: [id_usuario], references: [id_usuario], onDelete: NoAction, onUpdate: NoAction, map: "fk_r04")
+  contrato       contrato[]
+  factura        factura[]
+  solicitud      solicitud[]
+
+  @@index([id_usuario], map: "ix_cliente_usuario")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model composicion_opcion {
+  id_opcion            String         @db.VarChar(200)
+  id_insumo            BigInt
+  cantidad_por_persona Decimal        @db.Decimal(14, 6)
+  opcion_paquete       opcion_paquete @relation(fields: [id_opcion], references: [id_opcion], onDelete: NoAction, onUpdate: NoAction, map: "fk_r26")
+  insumo               insumo         @relation(fields: [id_insumo], references: [id_insumo], onDelete: NoAction, onUpdate: NoAction, map: "fk_r27")
+
+  @@id([id_opcion, id_insumo])
+  @@index([id_insumo], map: "ix_composicion_insumo")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model compra {
+  id_compra              BigInt             @id @default(autoincrement())
+  numero                 String             @unique(map: "uq_compra_1") @db.VarChar(40)
+  id_proveedor           BigInt
+  id_creado_por          BigInt
+  fecha                  DateTime           @db.Date
+  fecha_entrega_prevista DateTime?          @db.Date
+  estado                 String             @db.VarChar(10)
+  observaciones          String?
+  proveedor              proveedor          @relation(fields: [id_proveedor], references: [id_proveedor], onDelete: NoAction, onUpdate: NoAction, map: "fk_r30")
+  usuario                usuario            @relation(fields: [id_creado_por], references: [id_usuario], onDelete: NoAction, onUpdate: NoAction, map: "fk_r31")
+  detalle_compra         detalle_compra[]
+  recepcion_compra       recepcion_compra[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model contrato {
+  id_contrato         BigInt                @id @default(autoincrement())
+  codigo              String                @unique(map: "uq_contrato_1") @db.VarChar(60)
+  id_cliente          BigInt
+  fecha_inicio        DateTime              @db.Date
+  fecha_fin           DateTime              @db.Date
+  estado              String                @db.VarChar(12)
+  entrega             String                @db.VarChar(10)
+  direccion_servicio  String?               @db.VarChar(500)
+  id_registrado_por   BigInt
+  observaciones       String?
+  creado_en           DateTime              @default(dbgenerated("CURRENT_TIMESTAMP(6)")) @db.Timestamp(6)
+  cliente             cliente               @relation(fields: [id_cliente], references: [id_cliente], onDelete: NoAction, onUpdate: NoAction, map: "fk_r11")
+  usuario             usuario               @relation(fields: [id_registrado_por], references: [id_usuario], onDelete: NoAction, onUpdate: NoAction, map: "fk_r12")
+  servicio_contratado servicio_contratado[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model detalle_compra {
+  id_detalle_compra    BigInt   @id @default(autoincrement())
+  id_compra            BigInt
+  id_insumo            BigInt
+  cantidad_base        Decimal  @db.Decimal(14, 6)
+  precio_unitario_base Decimal  @db.Decimal(14, 4)
+  compra               compra   @relation(fields: [id_compra], references: [id_compra], onDelete: NoAction, onUpdate: NoAction, map: "fk_r32")
+  insumo               insumo   @relation(fields: [id_insumo], references: [id_insumo], onDelete: NoAction, onUpdate: NoAction, map: "fk_r33")
+  kardex               kardex[]
+
+  @@unique([id_compra, id_insumo], map: "uq_detalle_compra_1")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model detalle_factura {
+  id_detalle_factura       BigInt             @id @default(autoincrement())
+  id_factura               BigInt
+  id_detalle_solicitud     BigInt?
+  id_solicitud_entrega     BigInt?
+  tipo_linea               String             @db.VarChar(10)
+  descripcion              String             @db.VarChar(500)
+  cantidad                 BigInt
+  precio_unitario_centavos Decimal            @db.Decimal(14, 0)
+  descuento_centavos       Decimal            @db.Decimal(14, 0)
+  tasa_impuesto            Decimal            @db.Decimal(5, 2)
+  factura                  factura            @relation(fields: [id_factura], references: [id_factura], onDelete: NoAction, onUpdate: NoAction, map: "fk_r45")
+  detalle_solicitud        detalle_solicitud? @relation(fields: [id_detalle_solicitud], references: [id_detalle], onDelete: NoAction, onUpdate: NoAction, map: "fk_r46")
+  solicitud                solicitud?         @relation(fields: [id_solicitud_entrega], references: [id_solicitud], onDelete: NoAction, onUpdate: NoAction, map: "fk_r47")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model detalle_solicitud {
+  id_detalle           BigInt            @id @default(autoincrement())
+  id_solicitud         BigInt
+  id_menu              String            @db.VarChar(200)
+  personas             BigInt
+  precio_base_centavos Decimal           @db.Decimal(14, 0)
+  precio_menu_centavos Decimal           @db.Decimal(14, 0)
+  notas                String?
+  detalle_factura      detalle_factura[]
+  solicitud            solicitud         @relation(fields: [id_solicitud], references: [id_solicitud], onDelete: NoAction, onUpdate: NoAction, map: "fk_r22")
+  opcion_paquete       opcion_paquete    @relation(fields: [id_menu], references: [id_opcion], onDelete: NoAction, onUpdate: NoAction, map: "fk_r23")
+  extra_solicitud      extra_solicitud[]
+
+  @@index([id_solicitud], map: "ix_detalle_solicitud")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model extra_solicitud {
+  id_detalle        BigInt
+  id_extra          String            @db.VarChar(200)
+  precio_centavos   Decimal           @db.Decimal(14, 0)
+  detalle_solicitud detalle_solicitud @relation(fields: [id_detalle], references: [id_detalle], onDelete: NoAction, onUpdate: NoAction, map: "fk_r24")
+  opcion_paquete    opcion_paquete    @relation(fields: [id_extra], references: [id_opcion], onDelete: NoAction, onUpdate: NoAction, map: "fk_r25")
+
+  @@id([id_detalle, id_extra])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model factura {
+  id_factura          BigInt            @id @default(autoincrement())
+  numero              String            @unique(map: "uq_factura_1") @db.VarChar(30)
+  id_cliente          BigInt
+  id_emitido_por      BigInt
+  fecha_emision       DateTime          @default(dbgenerated("CURRENT_TIMESTAMP(6)")) @db.Timestamp(6)
+  estado              String            @db.VarChar(10)
+  razon_social_fact   String            @db.VarChar(180)
+  identificacion_fact String            @db.VarChar(30)
+  direccion_fact      String            @db.VarChar(500)
+  correo_fact         String?           @db.VarChar(254)
+  moneda              String            @default("USD") @db.Char(3)
+  observaciones       String?
+  detalle_factura     detalle_factura[]
+  cliente             cliente           @relation(fields: [id_cliente], references: [id_cliente], onDelete: NoAction, onUpdate: NoAction, map: "fk_r43")
+  usuario             usuario           @relation(fields: [id_emitido_por], references: [id_usuario], onDelete: NoAction, onUpdate: NoAction, map: "fk_r44")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model insumo {
+  id_insumo            BigInt               @id @default(autoincrement())
+  codigo               String               @unique(map: "uq_insumo_1") @db.VarChar(40)
+  nombre               String               @db.VarChar(150)
+  unidad_base          String               @db.VarChar(20)
+  stock_minimo         Decimal              @db.Decimal(14, 6)
+  requiere_vencimiento Int                  @default(0) @db.SmallInt
+  activo               Int                  @default(1) @db.SmallInt
+  alergenos_declarados String?
+  composicion_opcion   composicion_opcion[]
+  detalle_compra       detalle_compra[]
+  lote_insumo          lote_insumo[]
+  proveedor_insumo     proveedor_insumo[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model kardex {
+  id_kardex         BigInt            @id @default(autoincrement())
+  id_lote           BigInt
+  id_solicitud      BigInt?
+  id_usuario        BigInt
+  id_recepcion      BigInt?
+  id_detalle_compra BigInt?
+  tipo              String            @db.VarChar(10)
+  cantidad          Decimal           @db.Decimal(14, 6)
+  motivo            String            @db.VarChar(500)
+  fecha             DateTime          @default(dbgenerated("CURRENT_TIMESTAMP(6)")) @db.Timestamp(6)
+  lote_insumo       lote_insumo       @relation(fields: [id_lote], references: [id_lote], onDelete: NoAction, onUpdate: NoAction, map: "fk_r38")
+  solicitud         solicitud?        @relation(fields: [id_solicitud], references: [id_solicitud], onDelete: NoAction, onUpdate: NoAction, map: "fk_r39")
+  usuario           usuario           @relation(fields: [id_usuario], references: [id_usuario], onDelete: NoAction, onUpdate: NoAction, map: "fk_r40")
+  recepcion_compra  recepcion_compra? @relation(fields: [id_recepcion], references: [id_recepcion], onDelete: NoAction, onUpdate: NoAction, map: "fk_r41")
+  detalle_compra    detalle_compra?   @relation(fields: [id_detalle_compra], references: [id_detalle_compra], onDelete: NoAction, onUpdate: NoAction, map: "fk_r42")
+
+  @@index([id_lote], map: "ix_kardex_lote")
+  @@index([id_lote], map: "ix_kardex_lote_operacion")
+}
+
+model limite_autenticacion {
+  clave    String   @id @db.Char(64)
+  intentos Int      @default(1)
+  ventana  DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([ventana], map: "ix_limite_ventana")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model lote_insumo {
+  id_lote           BigInt    @id @default(autoincrement())
+  id_insumo         BigInt
+  codigo_lote       String    @db.VarChar(100)
+  id_proveedor      BigInt
+  fecha_ingreso     DateTime  @db.Date
+  fecha_vencimiento DateTime? @db.Date
+  bloqueado         Int       @default(0) @db.SmallInt
+  kardex            kardex[]
+  insumo            insumo    @relation(fields: [id_insumo], references: [id_insumo], onDelete: NoAction, onUpdate: NoAction, map: "fk_r36")
+  proveedor         proveedor @relation(fields: [id_proveedor], references: [id_proveedor], onDelete: NoAction, onUpdate: NoAction, map: "fk_r37")
+
+  @@unique([id_insumo, id_proveedor, codigo_lote], map: "uq_lote_insumo_1")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model opcion_paquete {
+  id_opcion                 String                @id @db.VarChar(200)
+  id_paquete                String                @db.VarChar(80)
+  id_tipo_comida            Int
+  codigo                    String                @db.VarChar(80)
+  tipo                      String                @db.VarChar(5)
+  nombre                    String                @db.VarChar(180)
+  precio_adicional_centavos Decimal               @db.Decimal(14, 0)
+  consume_inventario        Int                   @default(1) @db.SmallInt
+  composicion_lista         Int                   @default(0) @db.SmallInt
+  alergenos_declarados      String?
+  activo                    Int                   @default(1) @db.SmallInt
+  composicion_opcion        composicion_opcion[]
+  detalle_solicitud         detalle_solicitud[]
+  extra_solicitud           extra_solicitud[]
+  paquete_tipo_comida       paquete_tipo_comida   @relation(fields: [id_paquete, id_tipo_comida], references: [id_paquete, id_tipo_comida], onDelete: NoAction, onUpdate: NoAction, map: "fk_r10")
+  servicio_contratado       servicio_contratado[]
+
+  @@unique([id_paquete, id_tipo_comida, tipo, codigo], map: "uq_opcion_paquete_1")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model operacion_cocina {
+  id_operacion BigInt   @id @default(autoincrement())
+  referencia   String   @unique @db.VarChar(80)
+  tipo         String   @db.VarChar(12)
+  id_usuario   BigInt
+  datos        Json
+  resultado    Json
+  fecha        DateTime @default(now()) @db.Timestamptz(6)
+  usuario      usuario  @relation(fields: [id_usuario], references: [id_usuario], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model paquete {
+  id_paquete          String                @id @db.VarChar(80)
+  id_servicio         String?               @db.VarChar(80)
+  nombre              String                @db.VarChar(160)
+  descripcion         String
+  imagen              String                @db.VarChar(1000)
+  imagen_alt          String                @db.VarChar(240)
+  etiqueta            String                @db.VarChar(80)
+  activo              Int                   @default(1) @db.SmallInt
+  mostrar_inicio      Int                   @default(1) @db.SmallInt
+  orden_inicio        Int                   @default(100)
+  actualizado_en      DateTime              @default(dbgenerated("CURRENT_TIMESTAMP(6)")) @db.Timestamp(6)
+  servicio            servicio?             @relation(fields: [id_servicio], references: [id_servicio], onDelete: NoAction, onUpdate: NoAction, map: "fk_r06")
+  paquete_incluye     paquete_incluye[]
+  paquete_tipo_comida paquete_tipo_comida[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model paquete_incluye {
+  id_paquete  String  @db.VarChar(80)
+  orden       Int
+  descripcion String  @db.VarChar(500)
+  paquete     paquete @relation(fields: [id_paquete], references: [id_paquete], onDelete: NoAction, onUpdate: NoAction, map: "fk_r07")
+
+  @@id([id_paquete, orden])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model paquete_tipo_comida {
+  id_paquete           String           @db.VarChar(80)
+  id_tipo_comida       Int
+  precio_base_centavos Decimal          @db.Decimal(14, 0)
+  min_personas         BigInt
+  max_personas         BigInt
+  vigente_desde        DateTime         @db.Date
+  vigente_hasta        DateTime?        @db.Date
+  activo               Int              @default(1) @db.SmallInt
+  opcion_paquete       opcion_paquete[]
+  paquete              paquete          @relation(fields: [id_paquete], references: [id_paquete], onDelete: NoAction, onUpdate: NoAction, map: "fk_r08")
+  tipo_comida          tipo_comida      @relation(fields: [id_tipo_comida], references: [id_tipo_comida], onDelete: NoAction, onUpdate: NoAction, map: "fk_r09")
+
+  @@id([id_paquete, id_tipo_comida])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model proveedor {
+  id_proveedor     BigInt             @id @default(autoincrement())
+  identificacion   String             @unique(map: "uq_proveedor_1") @db.VarChar(30)
+  razon_social     String             @db.VarChar(180)
+  contacto         String?            @db.VarChar(120)
+  telefono         String?            @db.VarChar(30)
+  correo           String?            @db.VarChar(254)
+  direccion        String?            @db.VarChar(500)
+  activo           Int                @default(1) @db.SmallInt
+  compra           compra[]
+  lote_insumo      lote_insumo[]
+  proveedor_insumo proveedor_insumo[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model proveedor_insumo {
+  id_proveedor           BigInt
+  id_insumo              BigInt
+  precio_referencia_base Decimal?  @db.Decimal(14, 4)
+  plazo_entrega_dias     BigInt
+  compra_minima_base     Decimal   @db.Decimal(14, 6)
+  activo                 Int       @default(1) @db.SmallInt
+  proveedor              proveedor @relation(fields: [id_proveedor], references: [id_proveedor], onDelete: NoAction, onUpdate: NoAction, map: "fk_r28")
+  insumo                 insumo    @relation(fields: [id_insumo], references: [id_insumo], onDelete: NoAction, onUpdate: NoAction, map: "fk_r29")
+
+  @@id([id_proveedor, id_insumo])
+}
+
+model recepcion_compra {
+  id_recepcion    BigInt   @id @default(autoincrement())
+  id_compra       BigInt
+  id_recibido_por BigInt
+  fecha           DateTime @default(dbgenerated("CURRENT_TIMESTAMP(6)")) @db.Timestamp(6)
+  numero_guia     String   @db.VarChar(80)
+  observaciones   String?
+  kardex          kardex[]
+  compra          compra   @relation(fields: [id_compra], references: [id_compra], onDelete: NoAction, onUpdate: NoAction, map: "fk_r34")
+  usuario         usuario  @relation(fields: [id_recibido_por], references: [id_usuario], onDelete: NoAction, onUpdate: NoAction, map: "fk_r35")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model rol {
+  id_rol      Int           @id @default(autoincrement())
+  codigo      String        @unique(map: "uq_rol_1") @db.VarChar(30)
+  nombre      String        @db.VarChar(60)
+  descripcion String?       @db.VarChar(250)
+  activo      Int           @default(1) @db.SmallInt
+  usuario_rol usuario_rol[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model servicio {
+  id_servicio      String             @id @db.VarChar(80)
+  nombre           String             @db.VarChar(160)
+  categoria        String             @db.VarChar(40)
+  resumen          String             @db.VarChar(500)
+  descripcion      String
+  etiqueta         String             @db.VarChar(80)
+  frase            String             @db.VarChar(160)
+  icono            String             @db.VarChar(60)
+  estilo           String             @db.VarChar(60)
+  activo           Int                @default(1) @db.SmallInt
+  paquete          paquete[]
+  servicio_incluye servicio_incluye[]
+  solicitud        solicitud[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model servicio_contratado {
+  id_servicio_contratado  BigInt         @id @default(autoincrement())
+  id_contrato             BigInt
+  codigo_linea            String         @db.VarChar(40)
+  id_menu_predeterminado  String         @db.VarChar(200)
+  hora_inicio             String         @db.Char(5)
+  hora_fin                String         @db.Char(5)
+  personas_habituales     BigInt
+  precio_persona_centavos Decimal        @db.Decimal(14, 0)
+  activo                  Int            @default(1) @db.SmallInt
+  contrato                contrato       @relation(fields: [id_contrato], references: [id_contrato], onDelete: NoAction, onUpdate: NoAction, map: "fk_r13")
+  opcion_paquete          opcion_paquete @relation(fields: [id_menu_predeterminado], references: [id_opcion], onDelete: NoAction, onUpdate: NoAction, map: "fk_r14")
+  servicio_dia            servicio_dia[]
+  solicitud               solicitud[]
+
+  @@unique([id_contrato, codigo_linea], map: "uq_servicio_contratado_1")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model servicio_dia {
+  id_servicio_contratado BigInt
+  dia_semana             Int                 @db.SmallInt
+  servicio_contratado    servicio_contratado @relation(fields: [id_servicio_contratado], references: [id_servicio_contratado], onDelete: NoAction, onUpdate: NoAction, map: "fk_r15")
+
+  @@id([id_servicio_contratado, dia_semana])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model servicio_incluye {
+  id_servicio String   @db.VarChar(80)
+  orden       Int
+  descripcion String   @db.VarChar(500)
+  servicio    servicio @relation(fields: [id_servicio], references: [id_servicio], onDelete: NoAction, onUpdate: NoAction, map: "fk_r05")
+
+  @@id([id_servicio, orden])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model sesion_usuario {
+  id_sesion        BigInt    @id @default(autoincrement())
+  id_usuario       BigInt
+  token_hash       String    @unique(map: "uq_sesion_usuario_1") @db.Char(64)
+  creado_en        DateTime  @default(dbgenerated("CURRENT_TIMESTAMP(6)")) @db.Timestamp(6)
+  expira_en        DateTime  @db.Timestamp(6)
+  revocada_en      DateTime? @db.Timestamp(6)
+  familia          String?   @db.VarChar(64)
+  refresh_hash     String?   @unique(map: "uq_sesion_refresh", where: raw("(refresh_hash IS NOT NULL)")) @db.Char(64)
+  refresh_usado_en DateTime? @db.Timestamp(6)
+  usuario          usuario   @relation(fields: [id_usuario], references: [id_usuario], onDelete: NoAction, onUpdate: NoAction, map: "fk_r03")
+
+  @@index([familia], map: "ix_sesion_familia")
+  @@index([id_usuario], map: "ix_sesion_usuario")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model solicitud {
+  id_solicitud             BigInt               @id @default(autoincrement())
+  id_cliente               BigInt
+  id_servicio              String?              @db.VarChar(80)
+  id_tipo_comida           Int?
+  id_gestionado_por        BigInt?
+  id_solicitud_origen      BigInt?
+  tipo                     String               @db.VarChar(10)
+  estado                   String               @db.VarChar(12)
+  fecha_evento             DateTime?            @db.Date
+  hora_evento              String?              @db.Char(5)
+  personas                 BigInt?
+  entrega                  String?              @db.VarChar(10)
+  direccion                String?              @db.VarChar(500)
+  mensaje                  String?
+  id_servicio_contratado   BigInt?
+  costo_entrega_centavos   Decimal              @default(0) @db.Decimal(14, 0)
+  estado_pago              String               @default("PENDIENTE_PAGO") @db.VarChar(20)
+  metodo_pago              String?              @db.VarChar(20)
+  pagado_en                DateTime?            @db.Timestamp(6)
+  referencia_pago          String?              @db.VarChar(100)
+  creado_en                DateTime             @default(dbgenerated("CURRENT_TIMESTAMP(6)")) @db.Timestamp(6)
+  inventario_descontado_en DateTime?            @db.Timestamp(6)
+  detalle_factura          detalle_factura[]
+  detalle_solicitud        detalle_solicitud[]
+  kardex                   kardex[]
+  cliente                  cliente              @relation(fields: [id_cliente], references: [id_cliente], onDelete: NoAction, onUpdate: NoAction, map: "fk_r16")
+  servicio                 servicio?            @relation(fields: [id_servicio], references: [id_servicio], onDelete: NoAction, onUpdate: NoAction, map: "fk_r17")
+  tipo_comida              tipo_comida?         @relation(fields: [id_tipo_comida], references: [id_tipo_comida], onDelete: NoAction, onUpdate: NoAction, map: "fk_r18")
+  usuario                  usuario?             @relation(fields: [id_gestionado_por], references: [id_usuario], onDelete: NoAction, onUpdate: NoAction, map: "fk_r19")
+  solicitud                solicitud?           @relation("solicitudTosolicitud", fields: [id_solicitud_origen], references: [id_solicitud], onDelete: NoAction, onUpdate: NoAction, map: "fk_r20")
+  other_solicitud          solicitud[]          @relation("solicitudTosolicitud")
+  servicio_contratado      servicio_contratado? @relation(fields: [id_servicio_contratado], references: [id_servicio_contratado], onDelete: NoAction, onUpdate: NoAction, map: "fk_r21")
+
+  @@unique([id_servicio_contratado, fecha_evento], map: "ux_sol_serv_fecha")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model tipo_comida {
+  id_tipo_comida      Int                   @id @default(autoincrement())
+  codigo              String                @unique(map: "uq_tipo_comida_1") @db.VarChar(15)
+  nombre              String                @db.VarChar(60)
+  activo              Int                   @default(1) @db.SmallInt
+  paquete_tipo_comida paquete_tipo_comida[]
+  solicitud           solicitud[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model usuario {
+  id_usuario        BigInt             @id @default(autoincrement())
+  nombre            String             @db.VarChar(120)
+  correo            String             @unique(map: "uq_usuario_1") @db.VarChar(254)
+  password_hash     String             @db.VarChar(255)
+  activo            Int                @default(1) @db.SmallInt
+  correo_verificado Int                @default(0) @db.SmallInt
+  creado_en         DateTime           @default(dbgenerated("CURRENT_TIMESTAMP(6)")) @db.Timestamp(6)
+  ultimo_acceso     DateTime?          @db.Timestamp(6)
+  auditoria_admin   auditoria_admin[]
+  cliente           cliente?
+  compra            compra[]
+  contrato          contrato[]
+  factura           factura[]
+  kardex            kardex[]
+  operacion_cocina  operacion_cocina[]
+  recepcion_compra  recepcion_compra[]
+  sesion_usuario    sesion_usuario[]
+  solicitud         solicitud[]
+  usuario_rol       usuario_rol[]
+}
+
+model usuario_rol {
+  id_usuario  BigInt
+  id_rol      Int
+  asignado_en DateTime @default(dbgenerated("CURRENT_TIMESTAMP(6)")) @db.Timestamp(6)
+  usuario     usuario  @relation(fields: [id_usuario], references: [id_usuario], onDelete: NoAction, onUpdate: NoAction, map: "fk_r01")
+  rol         rol      @relation(fields: [id_rol], references: [id_rol], onDelete: NoAction, onUpdate: NoAction, map: "fk_r02")
+
+  @@id([id_usuario, id_rol])
+}

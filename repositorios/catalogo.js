@@ -1,13 +1,15 @@
 const ofertaDisponible = "o.activo = 1 AND t.activo = 1 AND o.vigente_desde <= CURRENT_DATE AND (o.vigente_hasta IS NULL OR o.vigente_hasta >= CURRENT_DATE)";
 
-export async function consultarServicios(db) {
-  const { rows: filas } = await db.query(
-    "SELECT id_servicio AS id, nombre, categoria, resumen, descripcion, etiqueta, frase, icono, estilo FROM servicio WHERE activo = 1 ORDER BY etiqueta, id_servicio",
-  );
-  const { rows: incluidos } = await db.query(
-    "SELECT id_servicio AS id, descripcion FROM servicio_incluye ORDER BY id_servicio, orden",
-  );
-  return { filas, incluidos };
+export function consultarServicios(prisma) {
+  return prisma.servicio.findMany({
+    where: { activo: 1 },
+    orderBy: [{ etiqueta: "asc" }, { id_servicio: "asc" }],
+    select: {
+      id_servicio: true, nombre: true, categoria: true, resumen: true, descripcion: true,
+      etiqueta: true, frase: true, icono: true, estilo: true,
+      servicio_incluye: { orderBy: { orden: "asc" }, select: { descripcion: true } },
+    },
+  });
 }
 
 export async function consultarProductos(db) {

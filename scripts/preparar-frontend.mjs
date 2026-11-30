@@ -1,11 +1,11 @@
-import {existsSync} from 'node:fs';
+import {existsSync, readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {execFileSync} from 'node:child_process';
 const raiz=fileURLToPath(new URL('../',import.meta.url));
 const destino=resolve(raiz,'public');
-const referencia=process.env.FRONTEND_REF||'main';
-if(!/^[a-zA-Z0-9_./-]{1,120}$/.test(referencia)||referencia.startsWith('-'))throw Error('FRONTEND_REF no válido.');
+const referencia=readFileSync(new URL('../frontend-revision.txt',import.meta.url),'utf8').trim();
+if(!/^[0-9a-f]{40}$/.test(referencia))throw Error('frontend-revision.txt debe contener un commit completo.');
 const origen='https://github.com/Kine2003/VALORA-frontend.git';
 if(!existsSync(destino))execFileSync('git',['clone','--no-checkout','--depth','1',origen,destino],{stdio:'inherit'});
 const remoto=execFileSync('git',['-C',destino,'remote','get-url','origin'],{encoding:'utf8'}).trim();

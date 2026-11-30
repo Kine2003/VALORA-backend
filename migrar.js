@@ -34,6 +34,9 @@ try {
     await db.query("REVOKE ALL ON TABLE public._prisma_migrations FROM PUBLIC, " + rol);
     await db.query("GRANT SELECT, INSERT, UPDATE ON public.cambio_pedido TO " + rol);
     await db.query("GRANT SELECT, INSERT ON public.aviso_pedido TO " + rol);
+    await db.query("GRANT SELECT, INSERT, UPDATE ON public.factura_pedido TO " + rol);
+    await db.query("GRANT USAGE ON SEQUENCE public.factura_pedido_id_factura_seq TO " + rol);
+    await db.query("GRANT SELECT, INSERT ON public.lectura_aviso TO " + rol);
     await db.query("GRANT USAGE ON SEQUENCE public.cambio_pedido_id_cambio_seq, public.aviso_pedido_id_aviso_seq TO " + rol);
   }
 } finally {

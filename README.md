@@ -53,6 +53,10 @@ Las escrituras usan JSON y el encabezado `Origin` configurado. El acceso JWT dur
 
 ## Reglas para la demostración
 
+Los pedidos tienen un nombre de evento. Sus avisos guardan los cambios y el estado de lectura por usuario. El cliente consulta sus avisos en `GET /api/v1/cuenta/avisos` y puede marcarlos como leídos. El administrador dispone de una bandeja de operación con la fecha, las personas, el importe y el estado del servicio.
+
+Al confirmar un pago, PostgreSQL genera una factura de demostración con las líneas e importes del pedido. El titular puede consultarla en `GET /api/v1/cuenta/ordenes/:id/facturas`. El registro administrativo se consulta en `GET /api/v1/admin/facturas-pedido`; las correcciones de datos de facturación requieren un motivo. Si se revierte el pago, se conserva el comprobante anulado. El importe se origina en los datos del pedido pagado.
+
 **Mis órdenes** conserva la selección que el cliente está armando. **Mis pedidos** muestra lo que ya registró y permite solicitar cambios. El administrador revisa las propuestas desde las notificaciones. Hasta que las aprueba, se conservan los datos del pedido aceptado. Los avisos de pedidos y de inventario se pueden consultar por separado.
 
 Los pedidos nuevos se pagan hasta el final del día que cae quince días antes del evento, en hora de Ecuador continental. Por ejemplo, para un evento el 30 de noviembre, el último día de pago es el 15 de noviembre. Si el pedido sigue pendiente al vencer el plazo, el backend guarda la cancelación en PostgreSQL. Elegir efectivo deja el importe pendiente. La política se aplica desde la actualización y conserva los pedidos históricos. GitHub Actions llama al servicio a las 00:07 de Ecuador para que pueda reconciliar vencimientos si Render está suspendido. La ejecución programada puede retrasarse.

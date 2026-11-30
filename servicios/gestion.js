@@ -164,6 +164,7 @@ export async function modificarTabla(pool, tabla, metodo, datos, usuario) {
     if (crear) guardada = await modelo.crear(db, valores, retorno);
     else if (borrar) guardada = await modelo.eliminar(db, identificador, retorno);
     else guardada = await modelo.actualizar(db, identificador, valores, retorno);
+    await modelo.despuesDeGuardar?.({db,fila,guardada});
     if (verificar) {
       await verificar();
       await db.query('UPDATE sesion_usuario SET revocada_en=NOW() WHERE revocada_en IS NULL');

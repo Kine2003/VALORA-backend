@@ -18,12 +18,18 @@ import {
 } from "../controladores/admin.js";
 
 const rutas = [
+  [/^\/cuenta\/ordenes\/(\d+)\/facturas$/u, {metodo:'GET', autenticado:true, ejecutar:(api,_d,_p,u,[id])=>api.facturasDelPedido(id,u)}],
+  ['/admin/facturas-pedido', {metodo:'GET', soloAdmin:true, ejecutar:(api,_d,p,u)=>api.listarFacturasPedido(new URL(p.url,'http://localhost').searchParams.get('pagina')??1,u)}],
+  [/^\/admin\/facturas-pedido\/(\d+)$/u, {metodo:'PATCH', soloAdmin:true, ejecutar:(api,d,_p,u,[id])=>api.corregirFacturaPedido(id,d,u)}],
+  [/^\/admin\/solicitudes\/(\d+)$/u, {metodo:"GET", soloAdmin:true, ejecutar:(api,_d,_p,_u,[id])=>api.solicitudesAdmin(id)}],
   [/^\/admin\/cotizaciones\/(\d+)$/u, { metodo:'PATCH', soloAdmin:true, ejecutar:(api,d,_p,u,[id])=>api.editarCotizacion(id,{...validarCotizacion(d),version:d.version},u) }],
   [/^\/admin\/ordenes\/(\d+)$/u, { metodo:'PATCH', soloAdmin:true, ejecutar:(api,d,_p,u,[id])=>api.cambiarPedido(id,{...validarPedido(d),version:d.version},u,true) }],
   [/^\/cuenta\/ordenes\/(\d+)\/cambios$/u, { metodo:'POST', autenticado:true, estado:201, ejecutar:(api,d,_p,u,[id])=>api.cambiarPedido(id,{...validarPedido(d),version:d.version},u,false) }],
   [/^\/admin\/ordenes\/(\d+)\/cambios\/(\d+)\/(aprobar|rechazar)$/u, { metodo:'POST', soloAdmin:true, ejecutar:(api,_d,_p,u,[id,cambio,decision])=>api.revisarCambio(id,cambio,decision==='aprobar',u) }],
   ['/cuenta/avisos', { metodo:'GET', autenticado:true, ejecutar:(api,_d,_p,u)=>api.avisos(u.id) }],
-  ['/admin/avisos', { metodo:'GET', soloAdmin:true, ejecutar:api=>api.avisos(null) }],
+  ['/admin/avisos', { metodo:'GET', soloAdmin:true, ejecutar:(api,_d,_p,u)=>api.avisos(u.id,true) }],
+  ['/cuenta/avisos/leidos', { metodo:'POST', autenticado:true, ejecutar:(api,d,_p,u)=>api.marcarAvisosLeidos(u.id,d?.ids) }],
+  ['/admin/avisos/leidos', { metodo:'POST', soloAdmin:true, ejecutar:(api,d,_p,u)=>api.marcarAvisosLeidos(u.id,d?.ids,true) }],
  [/^\/equipo\/solicitudes\/(\d+)$/u,{metodo:'PATCH',autenticado:true,ventas:true,ejecutar:actualizarSolicitud}],
  ['/equipo/panel',{metodo:'GET',autenticado:true,cargo:true,ejecutar:(api,_d,_p,u)=>api.panelEquipo(u)}],
  [/^\/equipo\/entregas\/(\d+)$/u,{metodo:'PATCH',autenticado:true,capacidad:'entregas',ejecutar:(api,d,_p,u,k)=>api.confirmarEntrega(k[0],d,u)}],

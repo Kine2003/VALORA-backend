@@ -27,9 +27,12 @@ export function validarCotizacion(datos) {
 
 export function validarPedido(datos) {
   const contacto = Object.fromEntries(
-    ["nombre", "correo", "telefono", "fecha", "hora", "entrega", "direccion", "notas"]
+    ["motivo", "nombre", "correo", "telefono", "fecha", "hora", "entrega", "direccion", "notas"]
       .map(campo => [campo, texto(datos?.contacto?.[campo])]),
   );
+  if (!contacto.motivo || contacto.motivo.length > 120 || /[\u0000-\u001f\u007f]/u.test(contacto.motivo)) {
+    throw new SolicitudInvalida("Escribe un nombre para la orden de hasta 120 caracteres.");
+  }
   const [error] = Object.values(validarCliente(contacto, new Intl.DateTimeFormat("en-CA", { timeZone: "America/Guayaquil" }).format(new Date())));
   if (error) throw new SolicitudInvalida(error);
   if (new Date(contacto.fecha + "T" + contacto.hora + ":00-05:00").getTime() <= Date.now()) {

@@ -32,6 +32,7 @@ function mapearSolicitud(fila) {
     id: String(fila.id_solicitud),
     version: fila.version,
     tipo: fila.tipo,
+    motivo: fila.motivo ?? null,
     estado: fila.estado,
     fechaEvento: fila.fecha_evento instanceof Date
       ? [fila.fecha_evento.getFullYear(),String(fila.fecha_evento.getMonth()+1).padStart(2,'0'),String(fila.fecha_evento.getDate()).padStart(2,'0')].join('-')
@@ -111,7 +112,7 @@ async function lineasDeSolicitudes(db, ids) {
 }
 
 const CAMPOS_PEDIDO = `
-  s.xmin::text AS version, s.id_servicio, tc.codigo AS tipo_comida, s.limite_pago,
+  s.xmin::text AS version, s.motivo, s.id_servicio, tc.codigo AS tipo_comida, s.limite_pago,
   COALESCE(s.contacto_pedido->>'nombre',c.nombre) AS cliente,
   COALESCE(s.contacto_pedido->>'empresa',c.empresa) AS empresa,
   COALESCE(s.contacto_pedido->>'correo',c.correo) AS correo,

@@ -1,4 +1,4 @@
-import { protegerEdicionParcial } from '../../servicios/cambios-pedido.js';
+import { avisarEdicionParcial, protegerEdicionParcial } from '../../servicios/cambios-pedido.js';
 import { definirTabla } from '../modelo-tabla.js';
 
 export default definirTabla({
@@ -9,6 +9,9 @@ export default definirTabla({
   editables: ['fecha_evento', 'hora_evento', 'direccion', 'mensaje'],
   async antesDeGuardar({db,fila,valores}) {
     if (fila.tipo==='PEDIDO') await protegerEdicionParcial(db,fila.id_solicitud,valores);
+  },
+  despuesDeGuardar({db,fila,guardada}) {
+    return avisarEdicionParcial(db,fila.id_solicitud,fila,guardada);
   },
   alta: false,
   baja: null,

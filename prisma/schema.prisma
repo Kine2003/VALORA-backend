@@ -454,7 +454,9 @@ model solicitud {
   pagado_en                DateTime?            @db.Timestamp(6)
   limite_pago              DateTime?            @db.Timestamptz(6)
   contacto_pedido          Json?
+  motivo                   String?              @db.VarChar(120)
   cambios                  cambio_pedido[]
+  facturas_pedido           factura_pedido[]
   avisos                   aviso_pedido[]
   referencia_pago          String?              @db.VarChar(100)
   creado_en                DateTime             @default(dbgenerated("CURRENT_TIMESTAMP(6)")) @db.Timestamp(6)
@@ -495,6 +497,7 @@ model usuario {
   creado_en         DateTime           @default(dbgenerated("CURRENT_TIMESTAMP(6)")) @db.Timestamp(6)
   ultimo_acceso     DateTime?          @db.Timestamp(6)
   cambios_creados cambio_pedido[] @relation("autor_cambio")
+  lecturas_aviso lectura_aviso[]
   cambios_revisados cambio_pedido[] @relation("revisor_cambio")
   auditoria_admin   auditoria_admin[]
   cliente           cliente?
@@ -539,7 +542,36 @@ model aviso_pedido {
   id_aviso BigInt @id @default(autoincrement())
   id_solicitud BigInt
   mensaje String
+  alta Boolean @default(false)
+  resumen Json?
   creado_en DateTime @default(now()) @db.Timestamptz(6)
   solicitud solicitud @relation(fields:[id_solicitud], references:[id_solicitud], onDelete: NoAction, onUpdate: NoAction)
   @@index([id_solicitud, creado_en(sort: Desc)], map:"ix_aviso_pedido")
+  @@unique([id_solicitud], map:"ux_aviso_alta", where: raw("alta"))
+}
+
+model factura_pedido {
+  id_factura       BigInt    @id @default(autoincrement())
+  id_solicitud     BigInt
+  fecha_emision    DateTime  @db.Timestamp(6)
+  estado           String    @db.VarChar(10)
+  metodo_pago      String?   @db.VarChar(20)
+  cliente          String    @db.VarChar(180)
+  identificacion   String?   @db.VarChar(30)
+  correo           String?   @db.VarChar(254)
+  direccion        String?   @db.VarChar(500)
+  observaciones    String?
+  lineas           Json
+  total_centavos   Decimal   @db.Decimal(30,0)
+  motivo_anulacion String?
+  solicitud        solicitud @relation(fields:[id_solicitud], references:[id_solicitud], onDelete: NoAction, onUpdate: NoAction)
+  @@unique([id_solicitud], map:"ux_factura_pedido_emitida", where: raw("((estado)::text = 'EMITIDA'::text)"))
+  @@index([id_solicitud, id_factura(sort: Desc)], map:"ix_factura_pedido_historial")
+}
+
+model lectura_aviso {
+  id_usuario BigInt
+  aviso String @db.VarChar(22)
+  usuario usuario @relation(fields:[id_usuario], references:[id_usuario], onDelete: Cascade, onUpdate: NoAction)
+  @@id([id_usuario, aviso])
 }

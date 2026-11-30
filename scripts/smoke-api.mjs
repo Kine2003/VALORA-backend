@@ -30,7 +30,7 @@ const servidor = crearServidor({
   obtenerSesion: async token => token === "token-admin" ? administrador : null,
   cerrarSesion: async () => ({ cerrada: true }),
   resumenAdmin: async () => ({ solicitudes: 0, recientes: [] }),
-  solicitudesAdmin: async () => ({ solicitudes: [] }),
+  solicitudesAdmin: async id => id ? { solicitud: { id } } : { solicitudes: [] },
   clientesAdmin: async () => ({ clientes: [] }),
   solicitudesCuenta: async () => ({ solicitudes: [] }),
   actualizarEstado: async (id, estado) => {
@@ -98,7 +98,7 @@ try {
     headers: { "Content-Type": "application/json", Authorization:'Bearer token-admin' },
     body: JSON.stringify({
       contacto: {
-        nombre: "Persona de Prueba", correo: "prueba@example.com", telefono: "0995883856",
+        motivo: "Almuerzo", nombre: "Persona de Prueba", correo: "prueba@example.com", telefono: "0995883856",
         fecha: fechaTexto, hora: "12:00", entrega: "retiro", direccion: "", notas: "",
       },
       lineas: [{ id: "linea-1" }],
@@ -147,6 +147,14 @@ try {
 
   resultado = await solicitar("/api/v1/admin/solicitudes/9", {
     headers: { Authorization: "Bearer token-admin" },
+  });
+  assert.equal(resultado.respuesta.status, 200);
+  assert.deepEqual(resultado.cuerpo, { solicitud: { id: "9" } });
+
+  resultado = await solicitar("/api/v1/admin/solicitudes/9", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", Authorization: "Bearer token-admin" },
+    body: "{}",
   });
   assert.equal(resultado.respuesta.status, 405);
 

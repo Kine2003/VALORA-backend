@@ -1,5 +1,6 @@
 import { cambiarPedido, revisarCambio, cancelarVencidos, editarCotizacion } from './servicios/cambios-pedido.js';
-import { leerAvisos } from './modulos/aviso_pedido/modelo.js';
+import { leerAvisos, marcarAvisosLeidos } from './modulos/aviso_pedido/modelo.js';
+import { facturasDelPedido, listarFacturasPedido, corregirFacturaPedido } from './servicios/facturas-pedido.js';
 import { panelEquipo, confirmarEntrega } from './servicios/equipo.js';
 import { createServer } from "node:http";
 import { pathToFileURL } from "node:url";
@@ -77,7 +78,11 @@ export function crearServidor(serviciosApi) {
 export function serviciosDeAplicacion(pool, prisma = crearPrisma(pool)) {
   const salud = async () => { await comprobarConexion(pool); await cancelarVencidos(pool); };
   return {
-      avisos: async id=>{ await cancelarVencidos(pool); return leerAvisos(pool,id); },
+      avisos: async (id,administrador)=>{ await cancelarVencidos(pool); return leerAvisos(pool,id,administrador); },
+      marcarAvisosLeidos: (id,ids,administrador)=>marcarAvisosLeidos(pool,id,ids,administrador),
+      facturasDelPedido: (id,u)=>facturasDelPedido(pool,id,u),
+      listarFacturasPedido: (pagina,u)=>listarFacturasPedido(pool,pagina,u),
+      corregirFacturaPedido: (id,d,u)=>corregirFacturaPedido(pool,id,d,u),
       cambiarPedido: (id,d,u,directo)=>cambiarPedido(pool,id,d,u,directo),
       revisarCambio: (id,cambio,aprobar,u)=>revisarCambio(pool,id,cambio,aprobar,u),
       editarCotizacion: (id,d,u)=>editarCotizacion(pool,id,d,u),
@@ -104,7 +109,7 @@ export function serviciosDeAplicacion(pool, prisma = crearPrisma(pool)) {
       registrarProduccion:(d,u)=>registrarProduccion(pool,d,u),
       planificarCocina:d=>planificarCocina(pool,d),
       resumenAdmin: () => resumenAdmin(pool),
-      solicitudesAdmin: () => solicitudesAdmin(pool),
+      solicitudesAdmin: id => solicitudesAdmin(pool, id),
       clientesAdmin: () => clientesAdmin(pool),
       catalogoAdministrable: () => catalogoAdministrable(pool),
       crearProducto: datos => crearProducto(pool, datos),

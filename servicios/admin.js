@@ -17,8 +17,13 @@ export async function resumenAdmin(pool) {
   return { ...resumen, recientes };
 }
 
-export async function solicitudesAdmin(pool) {
+export async function solicitudesAdmin(pool, id = null) {
   await cancelarVencidos(pool);
+  if (id !== null) {
+    const [solicitud] = await listarSolicitudes(pool, 1, id);
+    if (!solicitud) throw Object.assign(new SolicitudInvalida("Solicitud no encontrada."), {estado:404});
+    return {solicitud};
+  }
   return { solicitudes: await listarSolicitudes(pool) };
 }
 

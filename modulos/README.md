@@ -46,6 +46,20 @@ Los métodos de esta lista corresponden al administrador. Los permisos del perso
 | [factura](./factura/modelo.js) | GET, POST, PATCH | El alta abre un borrador. Emisión y anulación tienen rutas propias. |
 | [detalle_factura](./detalle_factura/modelo.js) | GET, POST, PATCH, DELETE | Se pueden corregir o retirar líneas mientras la factura esté en borrador. |
 
+## Facturas de pedidos pagados
+
+Al registrar el pago, PostgreSQL emite una factura de demostración con número `DEMO-…`. Las líneas guardan el precio que aceptó el cliente por cada menú, los complementos y la entrega. Elegir efectivo deja el pedido pendiente. La migración genera también los comprobantes de los pedidos que ya figuraban como pagados.
+
+El titular del pedido y el administrador pueden consultar `GET /api/v1/cuenta/ordenes/{id}/facturas`. El historial incluye la factura vigente y las anuladas. Si se aprueba un cambio de importe, la factura anterior se anula y el nuevo pago genera otro número. Si cambian los conceptos y se conserva el total, el pedido sigue pagado y el sistema reemplaza el comprobante en la misma transacción.
+
+El administrador puede consultar `GET /api/v1/admin/facturas-pedido?pagina=1` y corregir los datos de una factura emitida con `PATCH /api/v1/admin/facturas-pedido/{id}`. Envía el motivo y los campos que deban cambiar. Se admiten `cliente`, `identificacion`, `correo`, `direccion` y `observaciones`.
+
+```json
+{"cliente":"Ana Paz","motivo":"La clienta solicitó corregir su apellido."}
+```
+
+La auditoría registra quién hizo la corrección, el motivo y los valores anteriores y nuevos. Para corregir cantidades o precios, usa el formulario de cambios del pedido.
+
 ## Permisos
 
 `ADMINISTRADOR` gestiona las cinco secciones. `CATALOGO` gestiona cocina y catálogo. `OPERACIONES` también accede a pedidos e inventario. `FINANZAS` accede a pedidos y facturación. La cuenta de cliente `USUARIO` consulta sus propios pedidos desde `/cuenta/solicitudes`.

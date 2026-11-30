@@ -81,7 +81,12 @@ if (process.env.ADMIN_CORREO && process.env.ADMIN_PASSWORD) {
     assert(usuario.roles.includes("ADMINISTRADOR"));
     const avisos = await solicitar("/api/v1/admin/avisos", { cookie });
     assert.equal(avisos.status, 200);
-    assert(Array.isArray((await avisos.json()).avisos));
+    const bandeja = await avisos.json();
+    assert(Array.isArray(bandeja.avisos));
+    assert(Number.isInteger(bandeja.noLeidos));
+    const facturas = await solicitar("/api/v1/admin/facturas-pedido?pagina=1", { cookie });
+    assert.equal(facturas.status, 200);
+    assert(Array.isArray((await facturas.json()).filas));
     const cocina = await solicitar("/api/v1/admin/cocina", { cookie });
     assert.equal(cocina.status, 200);
     assert((await cocina.json()).ingredientes.length > 0);

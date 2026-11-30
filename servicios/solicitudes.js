@@ -1,4 +1,3 @@
-import { avisar } from '../modulos/aviso_pedido/modelo.js';
 import { limiteDePago } from '../lib/plazo-pedido.js';
 import { calcularLinea, calcularTotales, crearResumenPedido } from "../lib/cart.js";
 import { transaccion } from "../datos/postgres.js";
@@ -17,7 +16,7 @@ export function cotizar(pool, datos, usuarioId = null) {
     }
     const cliente = await crearCliente(db, datos, usuarioId);
     const id = await insertarCotizacion(db, cliente, idComida, datos);
-    await avisar(db,id,'Cotización recibida.');
+    await db.query('SELECT registrar_alta_solicitud($1)', [id]);
     return { id };
   });
 }
@@ -41,6 +40,7 @@ export function guardarPedido(pool, contacto, lineas, usuarioId = null) {
 
     const cliente = await crearCliente(db, contacto, usuarioId);
     const id = await insertarPedido(db, cliente, contacto, totales.entregaCentavos, detalles, lineas, limitePago);
-    return { id, resumen };
+    await db.query('SELECT registrar_alta_solicitud($1)', [id]);
+    return { id, motivo: contacto.motivo ?? null, resumen };
   });
 }

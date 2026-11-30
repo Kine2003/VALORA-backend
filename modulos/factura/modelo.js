@@ -8,7 +8,8 @@ export default definirTabla({
   visibles: ['id_factura', 'numero', 'id_cliente', 'id_emitido_por', 'fecha_emision', 'estado', 'razon_social_fact', 'identificacion_fact', 'direccion_fact', 'correo_fact', 'moneda', 'observaciones'],
   editables: ['numero', 'id_cliente', 'razon_social_fact', 'identificacion_fact', 'direccion_fact', 'correo_fact', 'observaciones'],
   alta: true,
-  baja: null,
+  baja: 'eliminar',
+  bajaSoloAdmin: true,
   equipo: {
     CONTADORA: ['numero', 'id_cliente', 'razon_social_fact', 'identificacion_fact', 'direccion_fact', 'correo_fact', 'observaciones'],
   },

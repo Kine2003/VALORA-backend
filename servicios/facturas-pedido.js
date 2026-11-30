@@ -2,6 +2,7 @@ import { transaccion } from '../datos/postgres.js';
 import { facturasVisibles } from '../modulos/factura_pedido/modelo.js';
 import { auditar } from '../modulos/auditoria_admin/modelo.js';
 import { error, objeto, validarValor } from '../modulos/validacion.js';
+import { permiteEquipo } from '../lib/equipo.js';
 
 const esAdmin = usuario => usuario?.roles?.includes('ADMINISTRADOR') === true;
 const camposCorreccion = { cliente:180, identificacion:30, correo:254, direccion:500, observaciones:1200 };
@@ -38,13 +39,27 @@ export async function facturasDelPedido(db,id,usuario) {
 }
 
 export async function listarFacturasPedido(db,pagina,usuario) {
-  if (!esAdmin(usuario)) throw error('Se requiere una cuenta de administrador.',403);
+  if (!esAdmin(usuario) && !permiteEquipo(usuario,'finanzas')) throw error('Se requiere acceso a facturación.',403);
   if (!/^[1-9]\d{0,8}$/.test(String(pagina))) throw error('El número de página no es válido.');
   const tamano=25;
   const {rows} = await db.query(`SELECT f.*, t.total FROM (SELECT COUNT(*)::int AS total FROM factura_pedido) t
     LEFT JOIN (SELECT * FROM factura_pedido ORDER BY id_factura DESC LIMIT $1 OFFSET $2) f ON true
     ORDER BY f.id_factura DESC`,[tamano,(Number(pagina)-1)*tamano]);
   return {filas:rows.filter(f=>f.id_factura!==null).map(presentar),total:rows[0].total,pagina:Number(pagina),tamano};
+}
+
+export async function anularFacturaPedido(pool,id,datos,usuario) {
+  if (!esAdmin(usuario)) throw error('Se requiere una cuenta de administrador.',403);
+  validarId(id);
+  const motivo=validarValor({nombre:'motivo',tipo:'text',longitud:500,requerido:true},datos?.motivo);
+  return transaccion(pool,async db=>{
+    const {rows:[anterior]}=await db.query('SELECT * FROM factura_pedido WHERE id_factura=$1 FOR UPDATE',[id]);
+    if (!anterior) throw error('Factura no encontrada.',404);
+    if (anterior.estado==='ANULADA') return {factura:presentar(anterior)};
+    const {rows:[fila]}=await db.query("UPDATE factura_pedido SET estado='ANULADA',motivo_anulacion=$2 WHERE id_factura=$1 RETURNING *",[id,motivo]);
+    await auditar(db,usuario,'factura_pedido','ANULACION',{id:String(id),pedidoId:String(fila.id_solicitud),motivo});
+    return {factura:presentar(fila)};
+  });
 }
 
 export async function corregirFacturaPedido(pool,id,datos,usuario) {

@@ -39,6 +39,9 @@ export function definirTabla(definicion) {
         condicion + ' RETURNING ' + lista(retorno), [...identificador, ...Object.values(valores)])).rows[0];
     },
     async eliminar(db, identificador, retorno) {
+      if (definicion.baja === 'cancelar') return this.actualizar(db, identificador, { estado: 'CANCELADO' }, retorno);
+      if (definicion.baja === 'anular') return this.actualizar(db, identificador, { estado: 'ANULADA' }, retorno);
+      if (definicion.baja === 'bloquear') return this.actualizar(db, identificador, { bloqueado: 1 }, retorno);
       if (definicion.baja === 'desactivar') return this.actualizar(db, identificador, { activo: 0 }, retorno);
       return (await db.query('DELETE FROM ' + tabla + ' WHERE ' + condicion +
         ' RETURNING ' + lista(retorno), identificador)).rows[0];

@@ -8,7 +8,7 @@ import { guardarPedido } from '../servicios/solicitudes.js';
 import { cambiarPedido,revisarCambio,cancelarVencidos } from '../servicios/cambios-pedido.js';
 import { solicitudesCuenta,pagarOrdenCliente } from '../servicios/admin.js';
 import { leerAvisos, marcarAvisosLeidos } from '../modulos/aviso_pedido/modelo.js';
-import { facturasDelPedido, listarFacturasPedido, corregirFacturaPedido } from '../servicios/facturas-pedido.js';
+import { facturasDelPedido, listarFacturasPedido, corregirFacturaPedido, anularFacturaPedido } from '../servicios/facturas-pedido.js';
 
 process.loadEnvFile(new URL('../.env', import.meta.url));
 
@@ -75,6 +75,16 @@ test('las propuestas, el pago y los avisos respetan la titularidad y los plazos'
     assert.equal((await facturasDelPedido(db,id,{id:'-1',roles:['ADMINISTRADOR']})).facturas[0].id,factura.id);
     await assert.rejects(listarFacturasPedido(db,1,usuario),e=>e.estado===403);
     assert((await listarFacturasPedido(db,1,admin)).filas.some(f=>f.id===factura.id));
+    assert((await listarFacturasPedido(db,1,{roles:['CONTADORA']})).filas.some(f=>f.id===factura.id));
+    await db.query('SAVEPOINT anulacion_manual');
+    await assert.rejects(anularFacturaPedido(entorno,factura.id,{motivo:'Duplicado'},usuario),e=>e.estado===403);
+    await assert.rejects(anularFacturaPedido(entorno,factura.id,{motivo:''},admin));
+    const anulacion=await anularFacturaPedido(entorno,factura.id,{motivo:'Duplicado'},admin);
+    assert.equal(anulacion.factura.estado,'ANULADA');
+    assert.equal((await consultarFacturas())[0].motivoAnulacion,'Duplicado');
+    await anularFacturaPedido(entorno,factura.id,{motivo:'Duplicado'},admin);
+    assert.equal((await db.query("SELECT count(*)::int AS n FROM auditoria_admin WHERE recurso='factura_pedido' AND accion='ANULACION' AND clave->>'id'=$1",[factura.id])).rows[0].n,1);
+    await db.query('ROLLBACK TO SAVEPOINT anulacion_manual');
     await assert.rejects(corregirFacturaPedido(entorno,factura.id,{cliente:'Ana C.'},admin));
     await assert.rejects(corregirFacturaPedido(entorno,factura.id,{motivo:'Corrección del nombre',cliente:'Ana C.'},usuario),e=>e.estado===403);
     await assert.rejects(corregirFacturaPedido(entorno,factura.id,{motivo:'Cambio del importe',totalCentavos:0},admin));

@@ -86,7 +86,13 @@ if (process.env.ADMIN_CORREO && process.env.ADMIN_PASSWORD) {
     assert(Number.isInteger(bandeja.noLeidos));
     const facturas = await solicitar("/api/v1/admin/facturas-pedido?pagina=1", { cookie });
     assert.equal(facturas.status, 200);
-    assert(Array.isArray((await facturas.json()).filas));
+    const listado = await facturas.json();
+    assert(Array.isArray(listado.filas));
+    for (const factura of listado.filas) {
+      assert.ok(factura.numero && factura.pedidoId);
+      assert(Array.isArray(factura.lineas));
+    }
+    console.log("Facturas de pedidos visibles en administración:", listado.total);
     const cocina = await solicitar("/api/v1/admin/cocina", { cookie });
     assert.equal(cocina.status, 200);
     const panel = await cocina.json();

@@ -37,7 +37,7 @@ function acceso(modelo, usuario) {
     visibles: completo ? modelo.visibles : [...modelo.claves, ...editables, ...(modelo.visiblesEquipo || [])],
     crear: modelo.alta && (completo || permiteCargo(modelo.altasEquipo)),
     editar: editables.some(c => !modelo.claves.includes(c)),
-    eliminar: Boolean(modelo.baja) && (completo || permiteCargo(modelo.bajasEquipo)),
+    eliminar: Boolean(modelo.baja) && (modelo.bajaSoloAdmin ? usuario.roles.includes('ADMINISTRADOR') : completo || permiteCargo(modelo.bajasEquipo)),
   };
 }
 

@@ -29,6 +29,7 @@ try {
   assert.equal(meta.secciones.flatMap(s=>s.tablas).length,29);
   assert.ok(!JSON.stringify(meta).includes('password_hash'));
   const tablas=meta.secciones.flatMap(s=>s.tablas);
+  assert.deepEqual(tablas.filter(t=>t.editar && !t.eliminar && !t.cambiarEstado).map(t=>t.nombre),[]);
   assert.equal(tablas.find(t=>t.nombre==='usuario_rol').editar,false);
   assert.equal(tablas.find(t=>t.nombre==='detalle_factura').eliminar,true);
   assert.deepEqual(tablas.find(t=>t.nombre==='usuario').campos.find(c=>c.nombre==='correo').opciones,[]);
@@ -61,6 +62,11 @@ try {
   const {rows:[pedido]}=await pool.query("INSERT INTO solicitud(id_cliente,tipo,estado,fecha_evento,hora_evento,entrega) VALUES($1,'PEDIDO','CONFIRMADA',CURRENT_DATE+1,'12:00','RETIRO') RETURNING id_solicitud",[cliente.id_cliente]);
   const {rows:[detalle]}=await pool.query('INSERT INTO detalle_solicitud(id_solicitud,id_menu,personas,precio_base_centavos,precio_menu_centavos) VALUES($1,$2,10,100,0) RETURNING id_detalle',[pedido.id_solicitud,menu.id_opcion]);
   async function factura(){return (await pool.query("INSERT INTO factura(numero,id_cliente,id_emitido_por,estado,razon_social_fact,identificacion_fact,direccion_fact) VALUES($1,$2,$3,'BORRADOR','Prueba','TEST','Quito') RETURNING id_factura",['PR-'+randomBytes(8).toString('hex'),cliente.id_cliente,u.id_usuario])).rows[0].id_factura;}
+  const borrador=await factura();
+  await assert.rejects(modificarTabla(pool,'factura','DELETE',{clave:{id_factura:borrador}},{...admin,roles:['FINANZAS']}),/permiso/);
+  await modificarTabla(pool,'factura','DELETE',{clave:{id_factura:borrador}},admin);
+  assert.equal((await pool.query('SELECT 1 FROM factura WHERE id_factura=$1',[borrador])).rowCount,0);
+  await assert.rejects(modificarTabla(pool,'cliente','DELETE',{clave:{id_cliente:cliente.id_cliente}},admin),/historial/);
   const f1=await factura(),f2=await factura();
   const linea={id_factura:f1,id_detalle_solicitud:detalle.id_detalle,tipo_linea:'CATERING',descripcion:'Prueba',cantidad:10,precio_unitario_centavos:100,descuento_centavos:0,tasa_impuesto:0};
   const l1=await modificarTabla(pool,'detalle_factura','POST',{valores:linea},admin);

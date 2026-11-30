@@ -1,6 +1,6 @@
 import { cambiarPedido, revisarCambio, cancelarVencidos, editarCotizacion } from './servicios/cambios-pedido.js';
 import { leerAvisos, marcarAvisosLeidos, destinoInventario } from './modulos/aviso_pedido/modelo.js';
-import { facturasDelPedido, listarFacturasPedido, corregirFacturaPedido } from './servicios/facturas-pedido.js';
+import { facturasDelPedido, listarFacturasPedido, corregirFacturaPedido, anularFacturaPedido } from './servicios/facturas-pedido.js';
 import { panelEquipo, confirmarEntrega } from './servicios/equipo.js';
 import { createServer } from "node:http";
 import { pathToFileURL } from "node:url";
@@ -84,6 +84,7 @@ export function serviciosDeAplicacion(pool, prisma = crearPrisma(pool)) {
       facturasDelPedido: (id,u)=>facturasDelPedido(pool,id,u),
       listarFacturasPedido: (pagina,u)=>listarFacturasPedido(pool,pagina,u),
       corregirFacturaPedido: (id,d,u)=>corregirFacturaPedido(pool,id,d,u),
+      anularFacturaPedido: (id,d,u)=>anularFacturaPedido(pool,id,d,u),
       cambiarPedido: (id,d,u,directo)=>cambiarPedido(pool,id,d,u,directo),
       revisarCambio: (id,cambio,aprobar,u)=>revisarCambio(pool,id,cambio,aprobar,u),
       editarCotizacion: (id,d,u)=>editarCotizacion(pool,id,d,u),

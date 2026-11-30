@@ -7,7 +7,8 @@ export default definirTabla({
   visibles: ['id_lote', 'id_insumo', 'codigo_lote', 'id_proveedor', 'fecha_ingreso', 'fecha_vencimiento', 'bloqueado'],
   editables: ['bloqueado'],
   alta: false,
-  baja: null,
+  baja: 'bloquear',
+  bajaSoloAdmin: true,
   equipo: {
     HSE: [],
     GERENTE_NEGOCIOS: [],

@@ -11,7 +11,7 @@
     "validate": "node scripts/validate-backend.mjs",
     "test:api": "node scripts/smoke-api.mjs",
     "test": "node --test --test-isolation=none pruebas/plazo-pedido.test.mjs pruebas/auth.test.mjs pruebas/equipo.test.mjs pruebas/aprovisionamiento.test.mjs scripts/cocina.test.mjs && node scripts/gestion.test.mjs && npm run test:api",
-    "test:db": "node --test --test-isolation=none scripts/auth-db.test.mjs && node scripts/gestion-db.test.mjs && node --test --test-isolation=none scripts/equipo-db.test.mjs && node --test scripts/cambios-pedido-db.test.mjs && node --test scripts/recetas-db.test.mjs",
+    "test:db": "node --test --test-isolation=none scripts/auth-db.test.mjs && node scripts/gestion-db.test.mjs && node --test --test-isolation=none scripts/equipo-db.test.mjs && node --test scripts/cambios-pedido-db.test.mjs && node --test scripts/recetas-db.test.mjs && node scripts/compras-db.test.mjs",
     "frontend:build": "node scripts/preparar-frontend.mjs",
     "postinstall": "prisma generate",
     "prisma:validate": "prisma validate"

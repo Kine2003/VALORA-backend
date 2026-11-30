@@ -18,6 +18,9 @@ import {
 } from "../controladores/admin.js";
 
 const rutas = [
+  [/^\/admin\/cocina\/compras\/(\d+)$/u,{metodo:'GET',soloAdmin:true,ejecutar:(api,_d,_p,_u,[id])=>api.consultarFacturaCompra(id)}],
+  ['/equipo/ajustes-stock',{metodo:'POST',autenticado:true,capacidad:'compras',ejecutar:(api,d,_p,u)=>api.ajustarStock(d,u)}],
+  ['/admin/cocina/ajustes-stock',{metodo:'POST',equipo:true,area:'inventario',ejecutar:(api,d,_p,u)=>api.ajustarStock(d,u)}],
   [/^\/cuenta\/ordenes\/(\d+)\/facturas$/u, {metodo:'GET', autenticado:true, ejecutar:(api,_d,_p,u,[id])=>api.facturasDelPedido(id,u)}],
   ['/admin/facturas-pedido', {metodo:'GET', soloAdmin:true, ejecutar:(api,_d,p,u)=>api.listarFacturasPedido(new URL(p.url,'http://localhost').searchParams.get('pagina')??1,u)}],
   [/^\/admin\/facturas-pedido\/(\d+)$/u, {metodo:'PATCH', soloAdmin:true, ejecutar:(api,d,_p,u,[id])=>api.corregirFacturaPedido(id,d,u)}],
@@ -28,6 +31,7 @@ const rutas = [
   [/^\/admin\/ordenes\/(\d+)\/cambios\/(\d+)\/(aprobar|rechazar)$/u, { metodo:'POST', soloAdmin:true, ejecutar:(api,_d,_p,u,[id,cambio,decision])=>api.revisarCambio(id,cambio,decision==='aprobar',u) }],
   ['/cuenta/avisos', { metodo:'GET', autenticado:true, ejecutar:(api,_d,_p,u)=>api.avisos(u.id) }],
   ['/admin/avisos', { metodo:'GET', soloAdmin:true, ejecutar:(api,_d,_p,u)=>api.avisos(u.id,true) }],
+  [/^\/admin\/avisos\/([ia])-([1-9]\d{0,17})\/registro$/u, { metodo:'GET', soloAdmin:true, ejecutar:(api,_d,_p,_u,[tipo,id])=>api.destinoAviso(tipo,id) }],
   ['/cuenta/avisos/leidos', { metodo:'POST', autenticado:true, ejecutar:(api,d,_p,u)=>api.marcarAvisosLeidos(u.id,d?.ids) }],
   ['/admin/avisos/leidos', { metodo:'POST', soloAdmin:true, ejecutar:(api,d,_p,u)=>api.marcarAvisosLeidos(u.id,d?.ids,true) }],
  [/^\/equipo\/solicitudes\/(\d+)$/u,{metodo:'PATCH',autenticado:true,ventas:true,ejecutar:actualizarSolicitud}],

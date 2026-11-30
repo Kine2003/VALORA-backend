@@ -61,10 +61,22 @@ export async function consultarCocina(pool) {
     return { idOpcion: r.id_opcion, nombre: r.nombre, alergenos:r.alergenos_declarados, paquete:r.paquete,tipoComida:r.tipoComida,tipo:r.tipo, activo: r.activo === 1, ingredientes: componentesReceta, capacidad: disponibles, listo: disponibles !== null && BigInt(disponibles) > 0n,
       desglose, factorVenta:r.factor_venta, precioManualCentavos:r.precio_manual_centavos ?? Number(r.tarifa_anterior) };
   });
-  const proveedores = (await pool.query('SELECT id_proveedor::text AS id,razon_social AS nombre FROM proveedor WHERE activo=1 ORDER BY razon_social')).rows;
+  const proveedores = (await pool.query('SELECT id_proveedor::text AS id,razon_social AS nombre,identificacion,contacto,telefono,correo,direccion FROM proveedor WHERE activo=1 ORDER BY razon_social')).rows;
   const paquetes=(await pool.query('SELECT id_paquete AS id,nombre FROM paquete WHERE activo=1 ORDER BY nombre')).rows;
   const tiposComida=(await pool.query('SELECT id_tipo_comida::text AS id,nombre FROM tipo_comida WHERE activo=1 ORDER BY id_tipo_comida')).rows;
-  return { ingredientes, recetas, proveedores,paquetes,tiposComida };
+  const lotes = (await pool.query(`SELECT l.id_lote::text AS id,l.id_insumo::text AS "idInsumo",l.codigo_lote AS "codigoLote",${saldo}::text AS stock FROM lote_insumo l WHERE ${vigentes} ORDER BY l.codigo_lote`)).rows;
+  const facturasCompra = (await pool.query("SELECT resultado->'factura' AS factura FROM operacion_cocina WHERE tipo='COMPRA' AND resultado ? 'factura' ORDER BY id_operacion DESC LIMIT 200")).rows.map(r=>r.factura);
+  const estadisticas = (await pool.query(`WITH ventas AS (
+    SELECT d.id_menu AS opcion,d.personas,d.precio_base_centavos+d.precio_menu_centavos AS precio FROM detalle_solicitud d JOIN solicitud s USING(id_solicitud)
+    WHERE s.tipo='PEDIDO' AND s.estado_pago IN ('PAGADO','SIMULADO') AND s.estado NOT IN ('CANCELADA','RECHAZADA')
+    UNION ALL SELECT e.id_extra,d.personas,e.precio_centavos FROM extra_solicitud e JOIN detalle_solicitud d USING(id_detalle) JOIN solicitud s USING(id_solicitud)
+    WHERE s.tipo='PEDIDO' AND s.estado_pago IN ('PAGADO','SIMULADO') AND s.estado NOT IN ('CANCELADA','RECHAZADA')
+  ), precios AS (SELECT opcion,SUM(personas*precio)/SUM(personas)/100 AS venta FROM ventas GROUP BY opcion),
+  costos AS (SELECT id_opcion,CASE WHEN count(*)=count(costo_unitario) THEN SUM(cantidad_por_persona*costo_unitario) END AS costo
+    FROM composicion_opcion JOIN insumo USING(id_insumo) GROUP BY id_opcion)
+  SELECT o.id_opcion AS "idOpcion",o.nombre,round(c.costo,2) AS "costoPromedio",round(p.venta,2) AS "precioVentaPromedio",
+    round(p.venta-c.costo,2) AS ganancia FROM opcion_paquete o LEFT JOIN precios p ON p.opcion=o.id_opcion LEFT JOIN costos c ON c.id_opcion=o.id_opcion AND o.composicion_lista=1 ORDER BY o.nombre`)).rows;
+  return { ingredientes, recetas, proveedores,paquetes,tiposComida,lotes,facturasCompra,estadisticas };
 }
 
 export async function crearPlato(pool,datos,usuario) {
@@ -108,26 +120,62 @@ export async function guardarReceta(pool, datos, usuario) {
   });
 }
 
-export async function registrarCompra(pool, datos, usuario) {
-  const insumo = id(datos?.idInsumo), proveedor = id(datos?.idProveedor);
-  const cantidad = formato(decimal(datos?.cantidad)), precio = formato(decimal(datos?.precioUnitario, 4, true), 4);
+function validarLinea(datos) {
+  const insumo = id(datos?.idInsumo);
+  const cantidad = formato(decimal(datos?.cantidad)), precio = formato(decimal(datos?.precioUnitario, 4, true, 8), 4);
   const lote = texto(datos?.codigoLote, 100, 'Lote');
   const vencimiento = datos?.fechaVencimiento || null;
   const fecha = vencimiento === null ? null : new Date(`${vencimiento}T00:00:00Z`);
   if (vencimiento !== null && (typeof vencimiento !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(vencimiento) || !Number.isFinite(fecha.getTime()) || fecha.toISOString().slice(0, 10) !== vencimiento)) throw new SolicitudInvalida('Fecha de vencimiento inválida.');
+  return {insumo,cantidad,precio,lote,vencimiento};
+}
+
+export async function registrarCompra(pool, datos, usuario) {
+  const proveedor = id(datos?.idProveedor);
+  const entradas = datos.lineas === undefined ? [datos] : datos.lineas;
+  if (!Array.isArray(entradas) || !entradas.length || entradas.length > 100) throw new SolicitudInvalida('La compra requiere entre 1 y 100 líneas.');
+  const lineas = entradas.map(validarLinea);
   return auditada(pool, 'COMPRA', datos, usuario, async cliente => {
-    const ingrediente = (await cliente.query('SELECT * FROM insumo WHERE id_insumo=$1 AND activo=1 FOR UPDATE', [insumo])).rows[0];
-    if (!ingrediente) throw new SolicitudInvalida('El ingrediente no existe o está inactivo.');
-    if (!['G', 'ML', 'UNIDAD'].includes(ingrediente.unidad_base)) throw new SolicitudInvalida('Revisa la unidad del ingrediente: se admiten G, ML y UNIDAD.');
-    if (ingrediente.requiere_vencimiento && !vencimiento) throw new SolicitudInvalida('Este ingrediente requiere fecha de vencimiento.');
-    if (!(await cliente.query('SELECT id_proveedor FROM proveedor WHERE id_proveedor=$1 AND activo=1 FOR UPDATE', [proveedor])).rowCount) throw new SolicitudInvalida('El proveedor no está activo.');
-    if (vencimiento && !(await cliente.query('SELECT $1::date>=CURRENT_DATE AS valido', [vencimiento])).rows[0].valido) throw new SolicitudInvalida('El lote ya está vencido.');
-    const compra = (await cliente.query("INSERT INTO compra(numero,id_proveedor,id_creado_por,fecha,estado) VALUES($1,$2,$3,CURRENT_DATE,'RECIBIDA') RETURNING id_compra::text", [`CO-${randomUUID()}`, proveedor, id(usuario?.id)])).rows[0].id_compra;
-    const detalle = (await cliente.query('INSERT INTO detalle_compra(id_compra,id_insumo,cantidad_base,precio_unitario_base) VALUES($1,$2,$3,$4) RETURNING id_detalle_compra', [compra, insumo, cantidad, precio])).rows[0].id_detalle_compra;
+    const empresa = (await cliente.query('SELECT razon_social,identificacion FROM proveedor WHERE id_proveedor=$1 AND activo=1 FOR UPDATE',[proveedor])).rows[0];
+    if (!empresa) throw new SolicitudInvalida('El proveedor no está activo.');
+    const cabecera = (await cliente.query("INSERT INTO compra(numero,id_proveedor,id_creado_por,fecha,estado) VALUES($1,$2,$3,CURRENT_DATE,'RECIBIDA') RETURNING id_compra::text,numero,fecha::text", [`CO-${randomUUID()}`, proveedor, id(usuario?.id)])).rows[0];
+    const compra = cabecera.id_compra;
     const recepcion = (await cliente.query('INSERT INTO recepcion_compra(id_compra,id_recibido_por,numero_guia) VALUES($1,$2,$3) RETURNING id_recepcion', [compra, usuario.id, datos.referencia])).rows[0].id_recepcion;
-    const idLote = (await cliente.query('INSERT INTO lote_insumo(id_insumo,codigo_lote,id_proveedor,fecha_ingreso,fecha_vencimiento) VALUES($1,$2,$3,CURRENT_DATE,$4) RETURNING id_lote::text', [insumo, lote, proveedor, vencimiento])).rows[0].id_lote;
-    await cliente.query("INSERT INTO kardex(id_lote,id_usuario,id_recepcion,id_detalle_compra,tipo,cantidad,motivo) VALUES($1,$2,$3,$4,'ENTRADA',$5,$6)", [idLote, usuario.id, recepcion, detalle, cantidad, `Compra ${datos.referencia}`]);
-    return { idCompra: compra, idLote, cantidad, registrado: true };
+    const factura = {idCompra:compra,numero:cabecera.numero,fecha:cabecera.fecha,proveedor:empresa.razon_social,identificacion:empresa.identificacion,lineas:[]};
+    let total = 0n;
+    for (const {insumo,cantidad,precio,lote,vencimiento} of lineas) {
+      const ingrediente = (await cliente.query('SELECT * FROM insumo WHERE id_insumo=$1 AND activo=1 FOR UPDATE', [insumo])).rows[0];
+      if (!ingrediente) throw new SolicitudInvalida('El ingrediente no existe o está inactivo.');
+      if (!['G', 'ML', 'UNIDAD'].includes(ingrediente.unidad_base)) throw new SolicitudInvalida('Revisa la unidad del ingrediente: se admiten G, ML y UNIDAD.');
+      if (ingrediente.requiere_vencimiento && !vencimiento) throw new SolicitudInvalida('Este ingrediente requiere fecha de vencimiento.');
+      if (vencimiento && !(await cliente.query('SELECT $1::date>=CURRENT_DATE AS valido', [vencimiento])).rows[0].valido) throw new SolicitudInvalida('El lote ya está vencido.');
+      const vinculo = await cliente.query(`INSERT INTO proveedor_insumo(id_proveedor,id_insumo,precio_referencia_base,plazo_entrega_dias,compra_minima_base)
+        VALUES($1,$2,$3,0,0) ON CONFLICT(id_proveedor,id_insumo) DO UPDATE SET precio_referencia_base=EXCLUDED.precio_referencia_base
+        WHERE proveedor_insumo.activo=1`,[proveedor,insumo,precio]);
+      if (!vinculo.rowCount) throw new SolicitudInvalida('La asociación del proveedor con este ingrediente está inactiva.');
+      const detalle = (await cliente.query('INSERT INTO detalle_compra(id_compra,id_insumo,cantidad_base,precio_unitario_base) VALUES($1,$2,$3,$4) RETURNING id_detalle_compra', [compra, insumo, cantidad, precio])).rows[0].id_detalle_compra;
+      const idLote = (await cliente.query('INSERT INTO lote_insumo(id_insumo,codigo_lote,id_proveedor,fecha_ingreso,fecha_vencimiento) VALUES($1,$2,$3,CURRENT_DATE,$4) RETURNING id_lote::text', [insumo, lote, proveedor, vencimiento])).rows[0].id_lote;
+      await cliente.query("INSERT INTO kardex(id_lote,id_usuario,id_recepcion,id_detalle_compra,tipo,cantidad,motivo) VALUES($1,$2,$3,$4,'ENTRADA',$5,$6)", [idLote, usuario.id, recepcion, detalle, cantidad, `Compra ${datos.referencia}`]);
+      await cliente.query(`UPDATE insumo SET costo_unitario=(SELECT SUM(d.cantidad_base*d.precio_unitario_base)/SUM(d.cantidad_base)
+        FROM detalle_compra d JOIN compra c USING(id_compra) WHERE d.id_insumo=$1 AND c.estado='RECIBIDA') WHERE id_insumo=$1`,[insumo]);
+      const centavos = (decimal(cantidad)*decimal(precio,4,true)+50000000n)/100000000n;
+      total += centavos;
+      factura.lineas.push({idLote,nombre:ingrediente.nombre,unidad:ingrediente.unidad_base,cantidad,precioUnitario:precio,codigoLote:lote,fechaVencimiento:vencimiento,subtotal:formato(centavos,2)});
+    }
+    factura.total=formato(total,2);
+    return { idCompra:compra,idLote:factura.lineas[0].idLote,cantidad:factura.lineas[0].cantidad,registrado:true,factura };
+  });
+}
+
+export async function ajustarStock(pool, datos, usuario) {
+  const lote=id(datos?.idLote), cantidad=formato(decimal(datos?.cantidad)), motivo=texto(datos?.motivo,500,'Motivo');
+  if (!['AJUSTE_E','AJUSTE_S'].includes(datos.tipo)) throw new SolicitudInvalida('Selecciona entrada o salida de ajuste.');
+  return auditada(pool,'AJUSTE',datos,usuario,async cliente=>{
+    const actual=(await cliente.query(`SELECT ${saldo} AS stock FROM lote_insumo l WHERE l.id_lote=$1 AND ${vigentes} FOR UPDATE OF l`,[lote])).rows[0];
+    if (!actual) throw new SolicitudInvalida('Selecciona un lote vigente.');
+    if (datos.tipo==='AJUSTE_S' && decimal(actual.stock,6,true,20)<decimal(cantidad)) throw new SolicitudInvalida('La salida supera las existencias del lote.');
+    await cliente.query('INSERT INTO kardex(id_lote,id_usuario,tipo,cantidad,motivo) VALUES($1,$2,$3,$4,$5)',[lote,id(usuario.id),datos.tipo,cantidad,motivo]);
+    return {registrado:true,idLote:lote,cantidad};
   });
 }
 
@@ -158,4 +206,18 @@ export async function registrarProduccion(pool, datos, usuario) {
     }
     return { idOpcion: opcion, porciones: String(datos.porciones), registrado: true };
   });
+}
+
+export async function consultarFacturaCompra(pool, compra) {
+  const {rows:[fila]}=await pool.query("SELECT resultado->'factura' AS factura FROM operacion_cocina WHERE tipo='COMPRA' AND resultado->>'idCompra'=$1 AND resultado ? 'factura'",[id(compra)]);
+  if (fila) return fila;
+  // Las compras anteriores a los comprobantes conservan cantidades y precios en detalle_compra.
+  const {rows:[compraAnterior]}=await pool.query(`SELECT c.id_compra::text AS "idCompra",c.numero,c.fecha::text,p.razon_social AS proveedor,p.identificacion,
+    json_agg(json_build_object('nombre',i.nombre,'unidad',i.unidad_base,'cantidad',d.cantidad_base::text,
+      'precioUnitario',d.precio_unitario_base::text,'subtotal',round(d.cantidad_base*d.precio_unitario_base,2)::text)
+      ORDER BY d.id_detalle_compra) AS lineas,sum(round(d.cantidad_base*d.precio_unitario_base,2))::text AS total
+    FROM compra c JOIN proveedor p USING(id_proveedor) JOIN detalle_compra d USING(id_compra) JOIN insumo i USING(id_insumo)
+    WHERE c.id_compra=$1 AND c.estado='RECIBIDA' GROUP BY c.id_compra,p.id_proveedor`,[id(compra)]);
+  if (!compraAnterior) throw Object.assign(new SolicitudInvalida('Factura de compra no encontrada.'),{estado:404});
+  return {factura:compraAnterior};
 }

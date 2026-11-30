@@ -99,6 +99,12 @@ try {
   const alta = await gestionar('proveedor','POST',{ valores: { identificacion, razon_social: 'Proveedor de prueba' } });
   assert.equal(alta.status,201);
   const { id_proveedor } = (await alta.json()).fila;
+  const avisos = await (await fetch(base+'/api/v1/admin/avisos',{headers:{Cookie:cookies}})).json();
+  const movimiento = avisos.avisos.find(a=>a.tipo==='INVENTARIO' && a.id.startsWith('a-') && a.mensaje.includes('proveedor '+id_proveedor));
+  assert.ok(movimiento, 'El alta de proveedor genera aviso con destino');
+  const destino = await fetch(base+'/api/v1/admin/avisos/'+movimiento.id+'/registro',{headers:{Cookie:cookies}});
+  assert.equal(destino.status,200);
+  assert.equal(String((await destino.json()).registro.id_proveedor), String(id_proveedor));
   const recurso = 'proveedor/' + id_proveedor;
   assert.equal(alta.headers.get('location'), '/api/v1/admin/tablas/' + recurso);
   assert.equal((await gestionar(recurso)).status, 200);

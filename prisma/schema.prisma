@@ -95,7 +95,7 @@ model detalle_compra {
   insumo               insumo   @relation(fields: [id_insumo], references: [id_insumo], onDelete: NoAction, onUpdate: NoAction, map: "fk_r33")
   kardex               kardex[]
 
-  @@unique([id_compra, id_insumo], map: "uq_detalle_compra_1")
+  @@index([id_insumo], map: "ix_detalle_compra_insumo")
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.

@@ -1,5 +1,5 @@
 import { cambiarPedido, revisarCambio, cancelarVencidos, editarCotizacion } from './servicios/cambios-pedido.js';
-import { leerAvisos, marcarAvisosLeidos } from './modulos/aviso_pedido/modelo.js';
+import { leerAvisos, marcarAvisosLeidos, destinoInventario } from './modulos/aviso_pedido/modelo.js';
 import { facturasDelPedido, listarFacturasPedido, corregirFacturaPedido } from './servicios/facturas-pedido.js';
 import { panelEquipo, confirmarEntrega } from './servicios/equipo.js';
 import { createServer } from "node:http";
@@ -12,7 +12,7 @@ import { cerrarSesion, iniciarSesion, obtenerSesion, registrarCliente, renovarSe
 import { cabecerasSeguridad, validarOrigen } from './middleware/seguridad.js';
 import { configuracionJwt } from './lib/autorizacion.js';
 import { metadatosGestion,listarTabla,obtenerFilaTabla,modificarTabla,crearCuentaAdmin,revocarSesionAdmin,cambiarFactura } from './servicios/gestion.js';
-import {consultarCocina,guardarReceta,registrarCompra,registrarProduccion,planificarCocina,crearPlato} from './servicios/cocina.js';
+import {consultarCocina,guardarReceta,consultarFacturaCompra,ajustarStock,registrarCompra,registrarProduccion,planificarCocina,crearPlato} from './servicios/cocina.js';
 import { servirFrontend } from './middleware/frontend.js';
 import {
   actualizarEstado,
@@ -79,6 +79,7 @@ export function serviciosDeAplicacion(pool, prisma = crearPrisma(pool)) {
   const salud = async () => { await comprobarConexion(pool); await cancelarVencidos(pool); };
   return {
       avisos: async (id,administrador)=>{ await cancelarVencidos(pool); return leerAvisos(pool,id,administrador); },
+      destinoAviso:(tipo,id)=>destinoInventario(pool,tipo,id),
       marcarAvisosLeidos: (id,ids,administrador)=>marcarAvisosLeidos(pool,id,ids,administrador),
       facturasDelPedido: (id,u)=>facturasDelPedido(pool,id,u),
       listarFacturasPedido: (pagina,u)=>listarFacturasPedido(pool,pagina,u),
@@ -105,6 +106,8 @@ export function serviciosDeAplicacion(pool, prisma = crearPrisma(pool)) {
       consultarCocina:()=>consultarCocina(pool),
       crearPlato:(d,u)=>crearPlato(pool,d,u),
       guardarReceta:(d,u)=>guardarReceta(pool,d,u),
+      consultarFacturaCompra:id=>consultarFacturaCompra(pool,id),
+      ajustarStock:(d,u)=>ajustarStock(pool,d,u),
       registrarCompra:(d,u)=>registrarCompra(pool,d,u),
       registrarProduccion:(d,u)=>registrarProduccion(pool,d,u),
       planificarCocina:d=>planificarCocina(pool,d),

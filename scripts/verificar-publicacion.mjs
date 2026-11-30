@@ -89,7 +89,10 @@ if (process.env.ADMIN_CORREO && process.env.ADMIN_PASSWORD) {
     assert(Array.isArray((await facturas.json()).filas));
     const cocina = await solicitar("/api/v1/admin/cocina", { cookie });
     assert.equal(cocina.status, 200);
-    assert((await cocina.json()).ingredientes.length > 0);
+    const panel = await cocina.json();
+    assert(panel.ingredientes.length > 0);
+    assert(Array.isArray(panel.facturasCompra));
+    assert(Array.isArray(panel.estadisticas));
     const gestion = await solicitar("/api/v1/admin/gestion", { cookie });
     assert.equal(gestion.status, 200);
     const { secciones } = await gestion.json();

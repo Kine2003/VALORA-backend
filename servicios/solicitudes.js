@@ -1,3 +1,5 @@
+import { avisar } from '../modulos/aviso_pedido/modelo.js';
+import { limiteDePago } from '../lib/plazo-pedido.js';
 import { calcularLinea, calcularTotales, crearResumenPedido } from "../lib/cart.js";
 import { transaccion } from "../datos/postgres.js";
 import { productos } from "../modelos/catalogo.js";
@@ -15,27 +17,30 @@ export function cotizar(pool, datos, usuarioId = null) {
     }
     const cliente = await crearCliente(db, datos, usuarioId);
     const id = await insertarCotizacion(db, cliente, idComida, datos);
+    await avisar(db,id,'Cotización recibida.');
     return { id };
   });
 }
 
+export async function calcularPedido(db, contacto, lineas, exigirPlazo = true) {
+  const limitePago = limiteDePago(contacto.fecha, new Date(), exigirPlazo);
+  const catalogo = (await productos(db)).productos;
+  try {
+    const totales = calcularTotales(lineas, catalogo, contacto.entrega);
+    const detalles = lineas.map(linea => calcularLinea(linea, catalogo));
+    return { totales, detalles, limitePago, resumen: crearResumenPedido(lineas, catalogo, contacto) };
+  } catch (error) {
+    if (!(error instanceof TypeError)) throw error;
+    throw new SolicitudInvalida("Revisa los paquetes, menús y cantidades del pedido. El catálogo pudo cambiar.");
+  }
+}
+
 export function guardarPedido(pool, contacto, lineas, usuarioId = null) {
   return transaccion(pool, async db => {
-    const catalogo = (await productos(db)).productos;
-    let totales;
-    let detalles;
-    let resumen;
-    try {
-      totales = calcularTotales(lineas, catalogo, contacto.entrega);
-      detalles = lineas.map(linea => calcularLinea(linea, catalogo));
-      resumen = crearResumenPedido(lineas, catalogo, contacto);
-    } catch (error) {
-      if (!(error instanceof TypeError)) throw error;
-      throw new SolicitudInvalida("Revisa los paquetes, menús y cantidades del pedido. El catálogo pudo cambiar.");
-    }
+    const { totales, detalles, resumen, limitePago } = await calcularPedido(db, contacto, lineas);
 
     const cliente = await crearCliente(db, contacto, usuarioId);
-    const id = await insertarPedido(db, cliente, contacto, totales.entregaCentavos, detalles, lineas);
+    const id = await insertarPedido(db, cliente, contacto, totales.entregaCentavos, detalles, lineas, limitePago);
     return { id, resumen };
   });
 }

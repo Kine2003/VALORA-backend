@@ -28,7 +28,13 @@ export async function consultarProductos(db) {
     "SELECT o.id_paquete, t.codigo AS \"tipoComida\", o.precio_base_centavos, o.min_personas, o.max_personas FROM paquete_tipo_comida o JOIN tipo_comida t USING (id_tipo_comida) WHERE " + ofertaDisponible + " ORDER BY o.id_paquete, t.id_tipo_comida",
   );
   const { rows: opciones } = await db.query(
-    "SELECT x.id_paquete, t.codigo AS \"tipoComida\", x.tipo, x.id_opcion AS id, x.codigo, x.nombre, x.precio_adicional_centavos FROM opcion_paquete x JOIN paquete_tipo_comida o USING (id_paquete, id_tipo_comida) JOIN tipo_comida t USING (id_tipo_comida) WHERE x.activo = 1 AND " + ofertaDisponible + " ORDER BY x.id_opcion",
+    `SELECT x.id_paquete, t.codigo AS "tipoComida", x.tipo, x.id_opcion AS id, x.codigo, x.nombre,
+      x.precio_adicional_centavos,x.precio_manual_centavos,x.modo_precio,x.factor_venta,x.receta_origen,x.alergenos_declarados,x.composicion_lista,
+      COALESCE((SELECT json_agg(json_build_object('nombre',i.nombre,'unidad',i.unidad_base,'activo',i.activo,
+        'cantidad',c.cantidad_por_persona::text,'costoUnitario',i.costo_unitario::text) ORDER BY i.nombre,i.id_insumo)
+        FROM composicion_opcion c JOIN insumo i USING(id_insumo) WHERE c.id_opcion=x.id_opcion),'[]'::json) AS ingredientes
+      FROM opcion_paquete x JOIN paquete_tipo_comida o USING (id_paquete,id_tipo_comida)
+      JOIN tipo_comida t USING (id_tipo_comida) WHERE x.activo=1 AND ` + ofertaDisponible + " ORDER BY x.id_opcion",
   );
   return { paquetes, incluidos, ofertas, opciones };
 }

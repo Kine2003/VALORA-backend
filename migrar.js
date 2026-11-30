@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { configuracionMigracion, configuracionPostgres } from "./datos/postgres.js";
 import { baseline, verificarBaseHeredada } from "./prisma/verificar-base.mjs";
+import { completarRecetario } from "./datos/recetario.js";
 
 const cli = fileURLToPath(new URL("./build/index.js", import.meta.resolve("prisma/package.json")));
 function prisma(...args) {
@@ -12,8 +13,8 @@ function prisma(...args) {
 }
 
 const config = configuracionMigracion();
-const db = new pg.Client(config);
-await db.connect();
+const pool = new pg.Pool(config);
+const db = await pool.connect();
 try {
   await db.query("SELECT pg_advisory_lock(8911023)");
   const { rows: [estado] } = await db.query(`
@@ -25,12 +26,17 @@ try {
     prisma("resolve", "--applied", baseline);
   }
   prisma("deploy");
+  await completarRecetario(pool);
 
   // Algunos roles locales reciben privilegios DML por defecto sobre las tablas nuevas.
   if (config.user !== configuracionPostgres.user) {
     const rol = pg.escapeIdentifier(configuracionPostgres.user);
     await db.query("REVOKE ALL ON TABLE public._prisma_migrations FROM PUBLIC, " + rol);
+    await db.query("GRANT SELECT, INSERT, UPDATE ON public.cambio_pedido TO " + rol);
+    await db.query("GRANT SELECT, INSERT ON public.aviso_pedido TO " + rol);
+    await db.query("GRANT USAGE ON SEQUENCE public.cambio_pedido_id_cambio_seq, public.aviso_pedido_id_aviso_seq TO " + rol);
   }
 } finally {
-  await db.end();
+  db.release(true);
+  await pool.end();
 }

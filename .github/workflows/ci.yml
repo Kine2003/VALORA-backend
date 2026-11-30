@@ -63,6 +63,7 @@ jobs:
           npm run test:db
           node --test scripts/cocina.test.mjs
           node scripts/cliente-db.test.mjs
+          node scripts/flujo-pedido-http.test.mjs
       - name: Verificar árbol de dependencias
         run: npm ls --all
       - name: Auditar dependencias

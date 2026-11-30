@@ -2,7 +2,7 @@ import { rutasGestion } from '../modulos/rutas.js';
 import { autorizarRuta } from '../middleware/permisos.js';
 import { resolverVersion } from "../middleware/version-api.js";
 import { json, leerJson } from "../middleware/json.js";
-import { recibirCotizacion, recibirPedido } from "../controladores/solicitudes.js";
+import { recibirCotizacion, recibirPedido, validarPedido, validarCotizacion } from "../controladores/solicitudes.js";
 import { cerrarSesion, consultarSesion, recibirLogin, recibirRegistro, renovarSesion } from "../controladores/autenticacion.js";
 import {
   actualizarSolicitud,
@@ -18,6 +18,12 @@ import {
 } from "../controladores/admin.js";
 
 const rutas = [
+  [/^\/admin\/cotizaciones\/(\d+)$/u, { metodo:'PATCH', soloAdmin:true, ejecutar:(api,d,_p,u,[id])=>api.editarCotizacion(id,{...validarCotizacion(d),version:d.version},u) }],
+  [/^\/admin\/ordenes\/(\d+)$/u, { metodo:'PATCH', soloAdmin:true, ejecutar:(api,d,_p,u,[id])=>api.cambiarPedido(id,{...validarPedido(d),version:d.version},u,true) }],
+  [/^\/cuenta\/ordenes\/(\d+)\/cambios$/u, { metodo:'POST', autenticado:true, estado:201, ejecutar:(api,d,_p,u,[id])=>api.cambiarPedido(id,{...validarPedido(d),version:d.version},u,false) }],
+  [/^\/admin\/ordenes\/(\d+)\/cambios\/(\d+)\/(aprobar|rechazar)$/u, { metodo:'POST', soloAdmin:true, ejecutar:(api,_d,_p,u,[id,cambio,decision])=>api.revisarCambio(id,cambio,decision==='aprobar',u) }],
+  ['/cuenta/avisos', { metodo:'GET', autenticado:true, ejecutar:(api,_d,_p,u)=>api.avisos(u.id) }],
+  ['/admin/avisos', { metodo:'GET', soloAdmin:true, ejecutar:api=>api.avisos(null) }],
  [/^\/equipo\/solicitudes\/(\d+)$/u,{metodo:'PATCH',autenticado:true,ventas:true,ejecutar:actualizarSolicitud}],
  ['/equipo/panel',{metodo:'GET',autenticado:true,cargo:true,ejecutar:(api,_d,_p,u)=>api.panelEquipo(u)}],
  [/^\/equipo\/entregas\/(\d+)$/u,{metodo:'PATCH',autenticado:true,capacidad:'entregas',ejecutar:(api,d,_p,u,k)=>api.confirmarEntrega(k[0],d,u)}],

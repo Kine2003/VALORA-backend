@@ -2,6 +2,7 @@ import { operacionPrevia, registrarOperacion } from '../modulos/operacion_cocina
 import { randomUUID } from 'node:crypto';
 import { capacidad, decimal, formato, planificar, porciones } from '../lib/cocina.js';
 import { SolicitudInvalida } from '../modelos/solicitud-invalida.js';
+import { desglosarReceta } from '../lib/precio-receta.js';
 
 const saldo = `COALESCE((SELECT SUM(CASE WHEN k.tipo IN ('ENTRADA','AJUSTE_E') THEN k.cantidad ELSE -k.cantidad END) FROM kardex k WHERE k.id_lote=l.id_lote),0)`;
 const vigentes = `l.bloqueado=0 AND (l.fecha_vencimiento IS NULL OR l.fecha_vencimiento>=CURRENT_DATE) AND
@@ -45,15 +46,20 @@ async function auditada(pool, tipo, datos, usuario, accion) {
 }
 
 export async function consultarCocina(pool) {
-  const ingredientes = (await pool.query(`SELECT i.id_insumo::text AS id,i.nombre,i.alergenos_declarados AS alergenos,i.unidad_base AS unidad,i.activo, COALESCE((SELECT SUM(${saldo}) FROM lote_insumo l WHERE l.id_insumo=i.id_insumo AND ${vigentes}),0)::text AS stock FROM insumo i ORDER BY i.nombre`)).rows.map(i => ({ ...i, activo: i.activo === 1 }));
-  const componentes = (await pool.query('SELECT id_opcion,id_insumo::text,cantidad_por_persona::text AS cantidad FROM composicion_opcion')).rows;
-  const recetas = (await pool.query('SELECT x.id_opcion,x.nombre,x.alergenos_declarados AS alergenos,x.activo,x.composicion_lista,x.tipo,p.nombre AS paquete,t.nombre AS "tipoComida" FROM opcion_paquete x JOIN paquete p USING(id_paquete) JOIN tipo_comida t USING(id_tipo_comida) ORDER BY p.nombre,t.id_tipo_comida,x.nombre')).rows.map(r => {
+  const ingredientes = (await pool.query(`SELECT i.id_insumo::text AS id,i.nombre,i.costo_unitario::text AS "costoUnitario",i.alergenos_declarados AS alergenos,i.unidad_base AS unidad,i.activo, COALESCE((SELECT SUM(${saldo}) FROM lote_insumo l WHERE l.id_insumo=i.id_insumo AND ${vigentes}),0)::text AS stock FROM insumo i ORDER BY i.nombre,i.id_insumo`)).rows.map(i => ({ ...i, activo: i.activo === 1 }));
+  const componentes = (await pool.query('SELECT c.id_opcion,c.id_insumo::text,c.cantidad_por_persona::text AS cantidad FROM composicion_opcion c JOIN insumo i USING(id_insumo) ORDER BY i.nombre,i.id_insumo')).rows;
+  const recetas = (await pool.query(`SELECT x.id_opcion,x.nombre,x.alergenos_declarados,x.activo,x.composicion_lista,x.tipo,x.modo_precio,x.factor_venta,x.receta_origen,x.precio_manual_centavos,
+    x.precio_adicional_centavos + CASE WHEN x.tipo='MENU' THEN o.precio_base_centavos ELSE 0 END AS tarifa_anterior,
+    p.nombre AS paquete,t.nombre AS "tipoComida" FROM opcion_paquete x JOIN paquete_tipo_comida o USING(id_paquete,id_tipo_comida)
+    JOIN paquete p USING(id_paquete) JOIN tipo_comida t USING(id_tipo_comida) ORDER BY p.nombre,t.id_tipo_comida,x.nombre`)).rows.map(r => {
     const componentesReceta = componentes.filter(c => c.id_opcion === r.id_opcion).map(c => {
       const ingrediente = ingredientes.find(i => i.id === c.id_insumo);
-      return { idInsumo: c.id_insumo, nombre: ingrediente.nombre, unidad: ingrediente.unidad, stock: ingrediente.stock, activo: ingrediente.activo, cantidad: c.cantidad };
+      return { idInsumo: c.id_insumo, nombre: ingrediente.nombre, unidad: ingrediente.unidad, stock: ingrediente.stock, activo: ingrediente.activo, cantidad: c.cantidad, costoUnitario: ingrediente.costoUnitario };
     });
     const disponibles = capacidad(componentesReceta, r.composicion_lista === 1 && r.activo === 1);
-    return { idOpcion: r.id_opcion, nombre: r.nombre, alergenos:r.alergenos, paquete:r.paquete,tipoComida:r.tipoComida,tipo:r.tipo, activo: r.activo === 1, ingredientes: componentesReceta, capacidad: disponibles, listo: disponibles !== null && BigInt(disponibles) > 0n };
+    const desglose = desglosarReceta(r, componentesReceta);
+    return { idOpcion: r.id_opcion, nombre: r.nombre, alergenos:r.alergenos_declarados, paquete:r.paquete,tipoComida:r.tipoComida,tipo:r.tipo, activo: r.activo === 1, ingredientes: componentesReceta, capacidad: disponibles, listo: disponibles !== null && BigInt(disponibles) > 0n,
+      desglose, factorVenta:r.factor_venta, precioManualCentavos:r.precio_manual_centavos ?? Number(r.tarifa_anterior) };
   });
   const proveedores = (await pool.query('SELECT id_proveedor::text AS id,razon_social AS nombre FROM proveedor WHERE activo=1 ORDER BY razon_social')).rows;
   const paquetes=(await pool.query('SELECT id_paquete AS id,nombre FROM paquete WHERE activo=1 ORDER BY nombre')).rows;
@@ -95,7 +101,7 @@ export async function guardarReceta(pool, datos, usuario) {
     }
     await cliente.query('DELETE FROM composicion_opcion WHERE id_opcion=$1', [opcion]);
     for (const ingrediente of ingredientes) await cliente.query('INSERT INTO composicion_opcion VALUES($1,$2,$3)', [opcion, ingrediente.id, ingrediente.cantidad]);
-    await cliente.query('UPDATE opcion_paquete SET composicion_lista=$2 WHERE id_opcion=$1', [opcion, ingredientes.length ? 1 : 0]);
+    await cliente.query("UPDATE opcion_paquete SET composicion_lista=$2,receta_origen=COALESCE(receta_origen,'COCINA') WHERE id_opcion=$1", [opcion, ingredientes.length ? 1 : 0]);
     const resultado = { idOpcion: opcion, guardado: true, pendiente: !ingredientes.length };
     await registrarOperacion(cliente, randomUUID(), 'RECETA', id(usuario?.id), datos, resultado);
     return resultado;

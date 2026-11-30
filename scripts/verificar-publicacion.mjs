@@ -22,13 +22,20 @@ assert.match(portada.headers.get("content-security-policy") || "", /frame-ancest
 const revision = portada.headers.get("x-valora-revision");
 if (process.env.VALORA_REVISION_ESPERADA) assert.equal(revision, process.env.VALORA_REVISION_ESPERADA);
 assert.match(await portada.text(), /<h1\b/u);
+const paginaPedidos = await solicitar("/pedidos.html");
+assert.equal(paginaPedidos.status, 200);
+assert.match(await paginaPedidos.text(), /mis pedidos/iu);
 const salud = await solicitar("/api/v1/salud");
 assert.equal((await salud.json()).postgres, "conectado");
 const servicios = await (await solicitar("/api/v1/servicios")).json();
 const catalogo = await (await solicitar("/api/v1/productos")).json();
 assert(Object.keys(servicios.servicios).length > 0);
 assert(catalogo.productos.length > 0);
+const platos = catalogo.productos.flatMap(p => p.ofertas.flatMap(o => [...o.menus, ...o.extras]));
+assert(platos.some(p => p.receta?.ingredientes?.length), "Faltan ingredientes en el catálogo publicado");
+console.log("Menús y complementos con composición:", platos.filter(p => p.receta?.ingredientes?.length).length, "de", platos.length);
 assert.equal((await solicitar("/api/v1/cuenta/solicitudes")).status, 401);
+assert.equal((await solicitar("/api/v1/cuenta/avisos")).status, 401);
 console.log("Portada, CSP, PostgreSQL, catálogo y acceso de cliente comprobados. Revisión:", revision);
 
 async function conSesion(correo, password, verificar) {
@@ -72,6 +79,12 @@ if (process.env.VALORA_ARCHIVO_EQUIPO) {
 if (process.env.ADMIN_CORREO && process.env.ADMIN_PASSWORD) {
   await conSesion(process.env.ADMIN_CORREO, process.env.ADMIN_PASSWORD, async (cookie, usuario) => {
     assert(usuario.roles.includes("ADMINISTRADOR"));
+    const avisos = await solicitar("/api/v1/admin/avisos", { cookie });
+    assert.equal(avisos.status, 200);
+    assert(Array.isArray((await avisos.json()).avisos));
+    const cocina = await solicitar("/api/v1/admin/cocina", { cookie });
+    assert.equal(cocina.status, 200);
+    assert((await cocina.json()).ingredientes.length > 0);
     const gestion = await solicitar("/api/v1/admin/gestion", { cookie });
     assert.equal(gestion.status, 200);
     const { secciones } = await gestion.json();

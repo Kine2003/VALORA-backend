@@ -30,6 +30,7 @@ export { ESTADOS };
 function mapearSolicitud(fila) {
   return {
     id: String(fila.id_solicitud),
+    version: fila.version,
     tipo: fila.tipo,
     estado: fila.estado,
     fechaEvento: fila.fecha_evento instanceof Date
@@ -49,6 +50,11 @@ function mapearSolicitud(fila) {
     estadoPago: fila.estado_pago ?? "PENDIENTE_PAGO",
     metodoPago: fila.metodo_pago ?? null,
     pagadoEn: fila.pagado_en ?? null,
+    servicio: fila.id_servicio ?? null,
+    tipoComida: fila.tipo_comida ?? null,
+    limitePago: fila.limite_pago ?? null,
+    cambioPendiente: fila.cambio_pendiente ?? null,
+    editable: Boolean(fila.editable),
     lineas: [],
   };
 }
@@ -58,22 +64,24 @@ async function lineasDeSolicitudes(db, ids) {
   const { rows } = await db.query(
     `SELECT d.id_solicitud, d.id_detalle, d.personas, d.notas,
             d.precio_base_centavos, d.precio_menu_centavos,
-            o.nombre AS menu, p.nombre AS paquete,
-            COALESCE(json_agg(json_build_object('nombre', eo.nombre, 'precioCentavos', e.precio_centavos))
+            o.id_opcion, p.id_paquete, tc.codigo AS tipo_comida, o.nombre AS menu, p.nombre AS paquete,
+            COALESCE(json_agg(json_build_object('id', e.id_extra, 'nombre', eo.nombre, 'precioCentavos', e.precio_centavos))
                      FILTER (WHERE e.id_extra IS NOT NULL), '[]') AS extras
      FROM detalle_solicitud d
      JOIN opcion_paquete o ON o.id_opcion = d.id_menu
      JOIN paquete p ON p.id_paquete = o.id_paquete
+     JOIN tipo_comida tc ON tc.id_tipo_comida=o.id_tipo_comida
      LEFT JOIN extra_solicitud e ON e.id_detalle = d.id_detalle
      LEFT JOIN opcion_paquete eo ON eo.id_opcion = e.id_extra
      WHERE d.id_solicitud = ANY($1::bigint[])
-     GROUP BY d.id_detalle, d.id_solicitud, o.nombre, p.nombre
+     GROUP BY d.id_detalle, d.id_solicitud, o.nombre, p.nombre, o.id_opcion, p.id_paquete, tc.codigo
      ORDER BY d.id_detalle`,
     [ids],
   );
   const mapa = new Map();
   for (const fila of rows) {
     const extras = (fila.extras ?? []).map(extra => ({
+      id: extra.id,
       nombre: extra.nombre,
       precioCentavos: numero(extra.precioCentavos),
     }));
@@ -84,6 +92,10 @@ async function lineasDeSolicitudes(db, ids) {
     const lista = mapa.get(String(fila.id_solicitud)) ?? [];
     lista.push({
       id: String(fila.id_detalle),
+      productoId: fila.id_paquete,
+      menuId: fila.id_opcion,
+      tipoComida: fila.tipo_comida,
+      extrasIds: extras.map(e=>e.id),
       paquete: fila.paquete,
       menu: fila.menu,
       personas,
@@ -98,18 +110,34 @@ async function lineasDeSolicitudes(db, ids) {
   return mapa;
 }
 
-export async function listarSolicitudes(db, limite = 200) {
+const CAMPOS_PEDIDO = `
+  s.xmin::text AS version, s.id_servicio, tc.codigo AS tipo_comida, s.limite_pago,
+  COALESCE(s.contacto_pedido->>'nombre',c.nombre) AS cliente,
+  COALESCE(s.contacto_pedido->>'empresa',c.empresa) AS empresa,
+  COALESCE(s.contacto_pedido->>'correo',c.correo) AS correo,
+  COALESCE(s.contacto_pedido->>'telefono',c.telefono) AS telefono,
+  (SELECT cp.propuesta || jsonb_build_object('id',cp.id_cambio::text,'creadoEn',cp.creado_en)
+     FROM cambio_pedido cp WHERE cp.id_solicitud=s.id_solicitud AND cp.estado='PENDIENTE') AS cambio_pendiente,
+  (s.tipo='PEDIDO' AND s.estado NOT IN ('ENTREGADA','RECHAZADA','CANCELADA')
+   AND s.inventario_descontado_en IS NULL
+   AND (s.estado_pago IN ('PAGADO','SIMULADO') OR s.limite_pago IS NULL OR s.limite_pago>clock_timestamp())
+   AND NOT EXISTS (SELECT 1 FROM detalle_factura df LEFT JOIN detalle_solicitud ds ON ds.id_detalle=df.id_detalle_solicitud
+                    WHERE ds.id_solicitud=s.id_solicitud OR df.id_solicitud_entrega=s.id_solicitud)) AS editable`;
+
+export async function listarSolicitudes(db, limite = 200, id = null) {
   const { rows } = await db.query(
     `${TOTALES}
      SELECT s.id_solicitud, s.tipo, s.estado, s.fecha_evento, s.hora_evento, s.personas,
             s.entrega, s.direccion, s.mensaje, s.estado_pago, s.metodo_pago, s.pagado_en, s.creado_en, t.total,
-            c.nombre AS cliente, c.empresa, c.correo, c.telefono
+            ${CAMPOS_PEDIDO}
      FROM solicitud s
      JOIN cliente c ON c.id_cliente = s.id_cliente
+     LEFT JOIN tipo_comida tc ON tc.id_tipo_comida=s.id_tipo_comida
      JOIN totales t ON t.id_solicitud = s.id_solicitud
+     WHERE $2::bigint IS NULL OR s.id_solicitud=$2
      ORDER BY s.creado_en DESC, s.id_solicitud DESC
      LIMIT $1`,
-    [limite],
+    [limite,id],
   );
   const solicitudes = rows.map(mapearSolicitud);
   const lineas = await lineasDeSolicitudes(db, solicitudes.map(solicitud => solicitud.id));
@@ -184,9 +212,10 @@ export async function solicitudesDeCliente(db, { idUsuario, correo }) {
     `${TOTALES}
      SELECT s.id_solicitud, s.tipo, s.estado, s.fecha_evento, s.hora_evento, s.personas,
             s.entrega, s.direccion, s.mensaje, s.estado_pago, s.metodo_pago, s.pagado_en, s.creado_en, t.total,
-            c.nombre AS cliente, c.empresa, c.correo, c.telefono
+            ${CAMPOS_PEDIDO}
      FROM solicitud s
      JOIN cliente c ON c.id_cliente = s.id_cliente
+     LEFT JOIN tipo_comida tc ON tc.id_tipo_comida=s.id_tipo_comida
      JOIN totales t ON t.id_solicitud = s.id_solicitud
      WHERE c.id_usuario = $1
      ORDER BY s.creado_en DESC, s.id_solicitud DESC
@@ -208,26 +237,21 @@ export async function cambiarEstadoSolicitud(db, id, estado, idUsuario) {
 }
 
 export async function pagarSolicitudCliente(db, id, idUsuario, metodo) {
-  const pagado = metodo === "EFECTIVO" ? "PENDIENTE_PAGO" : "SIMULADO";
-  let consulta;
-  let valores;
-  if (metodo === "EFECTIVO") {
-    consulta = `UPDATE solicitud s SET estado_pago=$1, metodo_pago=$2
-      FROM cliente c
-      WHERE s.id_solicitud=$3 AND s.tipo='PEDIDO' AND s.id_cliente=c.id_cliente
-        AND c.id_usuario=$4 AND s.estado NOT IN ('CANCELADA','RECHAZADA','ENTREGADA') AND s.estado_pago NOT IN ('PAGADO','SIMULADO')
-      RETURNING s.id_solicitud, s.estado, s.estado_pago, s.metodo_pago, s.pagado_en`;
-    valores = [pagado, metodo, id, idUsuario];
-  } else {
-    consulta = `UPDATE solicitud s SET estado_pago=$1, metodo_pago=$2,
-      pagado_en=CURRENT_TIMESTAMP(6), referencia_pago='SIMULADO-' || s.id_solicitud::text,
-      estado=CASE WHEN s.estado='EN_PROCESO' THEN s.estado ELSE 'CONFIRMADA' END
-      FROM cliente c
-      WHERE s.id_solicitud=$3 AND s.tipo='PEDIDO' AND s.id_cliente=c.id_cliente
-        AND c.id_usuario=$4 AND s.estado NOT IN ('CANCELADA','RECHAZADA','ENTREGADA') AND s.estado_pago NOT IN ('PAGADO','SIMULADO')
-      RETURNING s.id_solicitud, s.estado, s.estado_pago, s.metodo_pago, s.pagado_en`;
-    valores = [pagado, metodo, id, idUsuario];
-  }
-  const { rows } = await db.query(consulta, valores);
+  const efectivo = metodo === 'EFECTIVO';
+  const campos = efectivo ? '' : `,
+    pagado_en=CURRENT_TIMESTAMP(6), referencia_pago='SIMULADO-' || s.id_solicitud::text,
+    estado=CASE WHEN s.estado='EN_PROCESO' THEN s.estado ELSE 'CONFIRMADA' END`;
+  const {rows} = await db.query(`WITH elegido AS (
+    UPDATE solicitud s SET estado_pago=$1, metodo_pago=$2 ${campos}
+    FROM cliente c WHERE s.id_solicitud=$3 AND s.tipo='PEDIDO' AND s.id_cliente=c.id_cliente AND c.id_usuario=$4
+      AND (s.limite_pago IS NULL OR s.limite_pago>clock_timestamp())
+      AND s.estado NOT IN ('CANCELADA','RECHAZADA','ENTREGADA') AND s.estado_pago NOT IN ('PAGADO','SIMULADO')
+      AND (NOT $5 OR s.metodo_pago IS DISTINCT FROM 'EFECTIVO')
+      AND NOT EXISTS(SELECT 1 FROM cambio_pedido cp WHERE cp.id_solicitud=s.id_solicitud AND cp.estado='PENDIENTE')
+    RETURNING s.id_solicitud,s.estado,s.estado_pago,s.metodo_pago,s.pagado_en
+  ), aviso AS (
+    INSERT INTO aviso_pedido(id_solicitud,mensaje)
+    SELECT id_solicitud,'El cliente eligió efectivo. El pedido sigue pendiente de pago.' FROM elegido WHERE $5
+  ) SELECT * FROM elegido`,[efectivo?'PENDIENTE_PAGO':'SIMULADO',metodo,id,idUsuario,efectivo]);
   return rows[0] ?? null;
 }

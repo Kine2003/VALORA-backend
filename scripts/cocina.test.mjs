@@ -3,6 +3,39 @@ import assert from 'node:assert/strict';
 import { capacidad, decimal, formato, planificar, porciones } from '../lib/cocina.js';
 import { consultarCocina, guardarReceta, registrarCompra, registrarProduccion, planificarCocina } from '../servicios/cocina.js';
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { desglosarReceta } from '../lib/precio-receta.js';
+import { opcionesConPrecios } from '../modelos/catalogo.js';
+
+test('cada menú y extra del catálogo inicial tiene cantidades y costos por unidad', async () => {
+  const leer = async nombre => JSON.parse(await readFile(new URL('../data/'+nombre,import.meta.url),'utf8'));
+  const referencias = await leer('recetas-referencia.json'), catalogo = await leer('productos.json');
+  for (const p of catalogo.productos) for (const oferta of p.ofertas) for (const opcion of [...oferta.menus,...oferta.extras]) {
+    const ingredientes = Object.entries(referencias.recetas[opcion.nombre]);
+    assert(ingredientes.length > 0, opcion.id);
+    for (const [codigo,cantidad] of ingredientes) {
+      assert(decimal(cantidad) > 0n);
+      assert(decimal(referencias.ingredientes[codigo].costo) > 0n);
+      assert(['G','ML','UNIDAD'].includes(referencias.ingredientes[codigo].unidad));
+    }
+  }
+});
+
+test('el total deriva de las cantidades y los costos y su desglose conserva los centavos', () => {
+  const opcion = {factor_venta:'2.5000',modo_precio:'RECETA',composicion_lista:1,receta_origen:'REFERENCIA'};
+  const i = {nombre:'Arroz',unidad:'G',activo:true,cantidad:'1',costoUnitario:'0.002'};
+  const desglose = desglosarReceta(opcion,[i,i]);
+  assert.equal(desglose.importePorPorcion,'0.01');
+  assert.deepEqual(desglose.ingredientes.map(i=>i.importe),['0.01','0.00']);
+  assert.equal(desglose.alergenos,null);
+  assert.equal(desglose.demostracion,true);
+  assert.equal(desglosarReceta(opcion,[{...i,cantidad:'100',costoUnitario:'0.0155'}]).importePorPorcion,'3.88');
+  for (const filas of [[],[{...i,activo:false}],[{...i,costoUnitario:null}]]) assert.equal(desglosarReceta(opcion,filas).importePorPorcion,null);
+  const base = {tipo:'MENU',id:'a',codigo:'a',nombre:'Menú',precio_adicional_centavos:'50',ingredientes:[],...opcion};
+  const precios = opcionesConPrecios({precio_base_centavos:'100'},[base,{...base,id:'b',modo_precio:'MANUAL',precio_manual_centavos:333}]);
+  assert.equal(precios.menus.length,1);
+  assert.equal(precios.precioCentavos,333);
+});
 
 test('cantidades mantienen seis decimales exactos', () => {
   assert.equal(formato(decimal('0.000001') * 3n), '0.000003');

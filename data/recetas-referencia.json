@@ -1,0 +1,1079 @@
+{
+  "ingredientes": {
+    "pollo": {
+      "nombre": "Pollo",
+      "unidad": "G",
+      "costo": "0.0060"
+    },
+    "arroz": {
+      "nombre": "Arroz",
+      "unidad": "G",
+      "costo": "0.0015"
+    },
+    "zanahoria": {
+      "nombre": "Zanahoria",
+      "unidad": "G",
+      "costo": "0.0012"
+    },
+    "brocoli": {
+      "nombre": "Brócoli",
+      "unidad": "G",
+      "costo": "0.0020"
+    },
+    "quinoa": {
+      "nombre": "Quinoa",
+      "unidad": "G",
+      "costo": "0.0040"
+    },
+    "lenteja": {
+      "nombre": "Lenteja seca",
+      "unidad": "G",
+      "costo": "0.0025"
+    },
+    "res": {
+      "nombre": "Carne de res",
+      "unidad": "G",
+      "costo": "0.0090"
+    },
+    "papa": {
+      "nombre": "Papa",
+      "unidad": "G",
+      "costo": "0.0014"
+    },
+    "lechuga": {
+      "nombre": "Lechuga",
+      "unidad": "G",
+      "costo": "0.0020"
+    },
+    "tomate": {
+      "nombre": "Tomate",
+      "unidad": "G",
+      "costo": "0.0018"
+    },
+    "cerdo": {
+      "nombre": "Carne de cerdo",
+      "unidad": "G",
+      "costo": "0.0070"
+    },
+    "leche": {
+      "nombre": "Leche",
+      "unidad": "ML",
+      "costo": "0.0012"
+    },
+    "col": {
+      "nombre": "Col",
+      "unidad": "G",
+      "costo": "0.0010"
+    },
+    "pescado": {
+      "nombre": "Filete de pescado",
+      "unidad": "G",
+      "costo": "0.0110"
+    },
+    "limon": {
+      "nombre": "Limón",
+      "unidad": "G",
+      "costo": "0.0020"
+    },
+    "champinon": {
+      "nombre": "Champiñón",
+      "unidad": "G",
+      "costo": "0.0060"
+    },
+    "lasana": {
+      "nombre": "Láminas de lasaña",
+      "unidad": "G",
+      "costo": "0.0050"
+    },
+    "pan": {
+      "nombre": "Pan de trigo",
+      "unidad": "G",
+      "costo": "0.0040"
+    },
+    "ajo": {
+      "nombre": "Ajo",
+      "unidad": "G",
+      "costo": "0.0060"
+    },
+    "berenjena": {
+      "nombre": "Berenjena",
+      "unidad": "G",
+      "costo": "0.0020"
+    },
+    "garbanzo": {
+      "nombre": "Garbanzo seco",
+      "unidad": "G",
+      "costo": "0.0030"
+    },
+    "azucar": {
+      "nombre": "Azúcar",
+      "unidad": "G",
+      "costo": "0.0015"
+    },
+    "vainilla": {
+      "nombre": "Esencia de vainilla",
+      "unidad": "ML",
+      "costo": "0.0400"
+    },
+    "pepino": {
+      "nombre": "Pepino",
+      "unidad": "G",
+      "costo": "0.0015"
+    },
+    "zapallo": {
+      "nombre": "Zapallo",
+      "unidad": "G",
+      "costo": "0.0012"
+    },
+    "cebolla": {
+      "nombre": "Cebolla",
+      "unidad": "G",
+      "costo": "0.0014"
+    },
+    "queso": {
+      "nombre": "Queso fresco",
+      "unidad": "G",
+      "costo": "0.0080"
+    },
+    "albahaca": {
+      "nombre": "Albahaca",
+      "unidad": "G",
+      "costo": "0.0140"
+    },
+    "mantequilla": {
+      "nombre": "Mantequilla",
+      "unidad": "G",
+      "costo": "0.0090"
+    },
+    "agua": {
+      "nombre": "Agua",
+      "unidad": "ML",
+      "costo": "0.0001"
+    },
+    "hierbabuena": {
+      "nombre": "Hierbabuena",
+      "unidad": "G",
+      "costo": "0.0150"
+    },
+    "papaya": {
+      "nombre": "Papaya",
+      "unidad": "G",
+      "costo": "0.0015"
+    },
+    "pina": {
+      "nombre": "Piña",
+      "unidad": "G",
+      "costo": "0.0018"
+    },
+    "harina": {
+      "nombre": "Harina de trigo",
+      "unidad": "G",
+      "costo": "0.0016"
+    },
+    "huevo": {
+      "nombre": "Huevo",
+      "unidad": "UNIDAD",
+      "costo": "0.1900"
+    },
+    "cafe": {
+      "nombre": "Café molido",
+      "unidad": "G",
+      "costo": "0.0190"
+    },
+    "verde": {
+      "nombre": "Plátano verde",
+      "unidad": "G",
+      "costo": "0.0014"
+    },
+    "avena": {
+      "nombre": "Avena",
+      "unidad": "G",
+      "costo": "0.0025"
+    },
+    "naranja": {
+      "nombre": "Naranja",
+      "unidad": "G",
+      "costo": "0.0015"
+    },
+    "cacao": {
+      "nombre": "Cacao en polvo",
+      "unidad": "G",
+      "costo": "0.0140"
+    },
+    "croissant": {
+      "nombre": "Mini croissant",
+      "unidad": "UNIDAD",
+      "costo": "0.3800"
+    },
+    "aceite": {
+      "nombre": "Aceite",
+      "unidad": "ML",
+      "costo": "0.0030"
+    },
+    "fresa": {
+      "nombre": "Fresa",
+      "unidad": "G",
+      "costo": "0.0050"
+    },
+    "bagel": {
+      "nombre": "Mini bagel",
+      "unidad": "UNIDAD",
+      "costo": "0.3500"
+    },
+    "yogur": {
+      "nombre": "Yogur natural",
+      "unidad": "G",
+      "costo": "0.0035"
+    },
+    "granola": {
+      "nombre": "Granola",
+      "unidad": "G",
+      "costo": "0.0060"
+    },
+    "arandano": {
+      "nombre": "Arándano",
+      "unidad": "G",
+      "costo": "0.0120"
+    },
+    "pasa": {
+      "nombre": "Uva pasa",
+      "unidad": "G",
+      "costo": "0.0060"
+    },
+    "espinaca": {
+      "nombre": "Espinaca",
+      "unidad": "G",
+      "costo": "0.0040"
+    },
+    "integral": {
+      "nombre": "Arroz integral",
+      "unidad": "G",
+      "costo": "0.0025"
+    },
+    "pavo": {
+      "nombre": "Pavo",
+      "unidad": "G",
+      "costo": "0.0090"
+    },
+    "camote": {
+      "nombre": "Camote",
+      "unidad": "G",
+      "costo": "0.0020"
+    },
+    "tofu": {
+      "nombre": "Tofu",
+      "unidad": "G",
+      "costo": "0.0090"
+    },
+    "cuscus": {
+      "nombre": "Cuscús",
+      "unidad": "G",
+      "costo": "0.0060"
+    },
+    "aguacate": {
+      "nombre": "Aguacate",
+      "unidad": "G",
+      "costo": "0.0040"
+    },
+    "chia": {
+      "nombre": "Semillas de chía",
+      "unidad": "G",
+      "costo": "0.0080"
+    },
+    "panintegral": {
+      "nombre": "Pan integral",
+      "unidad": "G",
+      "costo": "0.0050"
+    },
+    "mango": {
+      "nombre": "Mango",
+      "unidad": "G",
+      "costo": "0.0030"
+    },
+    "choclo": {
+      "nombre": "Choclo",
+      "unidad": "G",
+      "costo": "0.0025"
+    },
+    "costilla": {
+      "nombre": "Costilla de cerdo",
+      "unidad": "G",
+      "costo": "0.0080"
+    },
+    "yuca": {
+      "nombre": "Yuca",
+      "unidad": "G",
+      "costo": "0.0018"
+    },
+    "chorizo": {
+      "nombre": "Chorizo",
+      "unidad": "G",
+      "costo": "0.0080"
+    },
+    "pimiento": {
+      "nombre": "Pimiento",
+      "unidad": "G",
+      "costo": "0.0030"
+    },
+    "maduro": {
+      "nombre": "Plátano maduro",
+      "unidad": "G",
+      "costo": "0.0016"
+    },
+    "portobello": {
+      "nombre": "Portobello",
+      "unidad": "G",
+      "costo": "0.0090"
+    },
+    "perejil": {
+      "nombre": "Perejil",
+      "unidad": "G",
+      "costo": "0.0120"
+    },
+    "vinagre": {
+      "nombre": "Vinagre",
+      "unidad": "ML",
+      "costo": "0.0020"
+    },
+    "oregano": {
+      "nombre": "Orégano seco",
+      "unidad": "G",
+      "costo": "0.0180"
+    },
+    "crema": {
+      "nombre": "Crema de leche",
+      "unidad": "ML",
+      "costo": "0.0060"
+    },
+    "cebollin": {
+      "nombre": "Cebollín",
+      "unidad": "G",
+      "costo": "0.0090"
+    },
+    "canela": {
+      "nombre": "Canela",
+      "unidad": "G",
+      "costo": "0.0180"
+    },
+    "mote": {
+      "nombre": "Mote cocido",
+      "unidad": "G",
+      "costo": "0.0020"
+    },
+    "coco": {
+      "nombre": "Leche de coco",
+      "unidad": "ML",
+      "costo": "0.0050"
+    },
+    "tripa": {
+      "nombre": "Panza de res",
+      "unidad": "G",
+      "costo": "0.0050"
+    },
+    "mani": {
+      "nombre": "Maní",
+      "unidad": "G",
+      "costo": "0.0050"
+    },
+    "higo": {
+      "nombre": "Higo",
+      "unidad": "G",
+      "costo": "0.0050"
+    },
+    "clara": {
+      "nombre": "Clara de huevo",
+      "unidad": "G",
+      "costo": "0.0040"
+    },
+    "guayaba": {
+      "nombre": "Guayaba",
+      "unidad": "G",
+      "costo": "0.0025"
+    },
+    "espagueti": {
+      "nombre": "Espagueti",
+      "unidad": "G",
+      "costo": "0.0035"
+    },
+    "fettuccine": {
+      "nombre": "Fettuccine",
+      "unidad": "G",
+      "costo": "0.0040"
+    },
+    "penne": {
+      "nombre": "Penne",
+      "unidad": "G",
+      "costo": "0.0040"
+    },
+    "parmesano": {
+      "nombre": "Parmesano",
+      "unidad": "G",
+      "costo": "0.0160"
+    },
+    "cherry": {
+      "nombre": "Tomate cherry",
+      "unidad": "G",
+      "costo": "0.0050"
+    },
+    "ravioles": {
+      "nombre": "Masa de ravioles",
+      "unidad": "G",
+      "costo": "0.0045"
+    },
+    "ricota": {
+      "nombre": "Ricota",
+      "unidad": "G",
+      "costo": "0.0090"
+    },
+    "fusilli": {
+      "nombre": "Fusilli",
+      "unidad": "G",
+      "costo": "0.0040"
+    },
+    "calabacin": {
+      "nombre": "Calabacín",
+      "unidad": "G",
+      "costo": "0.0020"
+    },
+    "linguine": {
+      "nombre": "Linguine",
+      "unidad": "G",
+      "costo": "0.0040"
+    },
+    "camaron": {
+      "nombre": "Camarón",
+      "unidad": "G",
+      "costo": "0.0120"
+    },
+    "rucula": {
+      "nombre": "Rúcula",
+      "unidad": "G",
+      "costo": "0.0090"
+    },
+    "bizcocho": {
+      "nombre": "Bizcocho",
+      "unidad": "G",
+      "costo": "0.0060"
+    },
+    "mascarpone": {
+      "nombre": "Mascarpone",
+      "unidad": "G",
+      "costo": "0.0140"
+    },
+    "gelatina": {
+      "nombre": "Gelatina sin sabor",
+      "unidad": "G",
+      "costo": "0.0200"
+    }
+  },
+  "recetas": {
+    "Pollo con arroz y vegetales": {
+      "pollo": "130",
+      "arroz": "65",
+      "zanahoria": "45",
+      "brocoli": "45"
+    },
+    "Vegetales con quinoa y legumbres": {
+      "quinoa": "65",
+      "lenteja": "40",
+      "zanahoria": "50",
+      "brocoli": "50"
+    },
+    "Res con papas y ensalada": {
+      "res": "130",
+      "papa": "160",
+      "lechuga": "35",
+      "tomate": "45"
+    },
+    "Cerdo al horno con puré y ensalada de col": {
+      "cerdo": "130",
+      "papa": "150",
+      "leche": "20",
+      "col": "60"
+    },
+    "Pescado al limón con arroz y vegetales salteados": {
+      "pescado": "140",
+      "limon": "12",
+      "arroz": "65",
+      "zanahoria": "50"
+    },
+    "Pollo con champiñones, papas asadas y ensalada": {
+      "pollo": "130",
+      "champinon": "45",
+      "papa": "140",
+      "lechuga": "40"
+    },
+    "Lasaña de carne con ensalada verde y pan al ajo": {
+      "lasana": "65",
+      "res": "75",
+      "tomate": "70",
+      "lechuga": "40",
+      "pan": "30",
+      "ajo": "3"
+    },
+    "Berenjena al horno con garbanzos, arroz y ensalada": {
+      "berenjena": "120",
+      "garbanzo": "45",
+      "arroz": "50",
+      "lechuga": "35"
+    },
+    "Postre individual": {
+      "leche": "120",
+      "azucar": "12",
+      "vainilla": "1"
+    },
+    "Entrada del día": {
+      "tomate": "65",
+      "lechuga": "40",
+      "pepino": "35"
+    },
+    "Crema de zapallo": {
+      "zapallo": "140",
+      "leche": "30",
+      "cebolla": "10"
+    },
+    "Ensalada de tomate, queso y albahaca": {
+      "tomate": "90",
+      "queso": "45",
+      "albahaca": "3"
+    },
+    "Pan artesanal con mantequilla": {
+      "pan": "50",
+      "mantequilla": "8"
+    },
+    "Vaso de limonada con hierbabuena": {
+      "limon": "30",
+      "agua": "180",
+      "hierbabuena": "2",
+      "azucar": "10"
+    },
+    "Porción de fruta fresca": {
+      "papaya": "70",
+      "pina": "60"
+    },
+    "Tarta individual de limón": {
+      "harina": "25",
+      "mantequilla": "14",
+      "limon": "15",
+      "huevo": "0.25",
+      "azucar": "12"
+    },
+    "Huevos revueltos con pan, fruta y café o té": {
+      "huevo": "2",
+      "pan": "50",
+      "papaya": "90",
+      "cafe": "6",
+      "agua": "150"
+    },
+    "Tigrillo con queso, fruta y café o té": {
+      "verde": "130",
+      "queso": "35",
+      "huevo": "1",
+      "papaya": "90",
+      "cafe": "6",
+      "agua": "150"
+    },
+    "Sándwich de pollo con fruta y café o té": {
+      "pan": "60",
+      "pollo": "55",
+      "lechuga": "15",
+      "papaya": "90",
+      "cafe": "6",
+      "agua": "150"
+    },
+    "Avena con fruta, tostadas y bebida caliente": {
+      "avena": "45",
+      "leche": "120",
+      "papaya": "80",
+      "pan": "35",
+      "cafe": "6",
+      "agua": "150"
+    },
+    "Jugo de fruta individual": {
+      "naranja": "180",
+      "agua": "40"
+    },
+    "Porción adicional de pan": {
+      "pan": "50"
+    },
+    "Huevo adicional": {
+      "huevo": "1"
+    },
+    "Café o té con bocados salados": {
+      "cafe": "6",
+      "agua": "150",
+      "pan": "35",
+      "queso": "20"
+    },
+    "Café o té con bocados dulces": {
+      "cafe": "6",
+      "agua": "150",
+      "harina": "25",
+      "mantequilla": "10",
+      "azucar": "10"
+    },
+    "Opción mixta con un bocado adicional": {
+      "cafe": "6",
+      "agua": "150",
+      "pan": "30",
+      "queso": "15",
+      "harina": "25",
+      "cacao": "5",
+      "azucar": "8"
+    },
+    "Café o té con un mini croissant y una galleta de avena": {
+      "cafe": "6",
+      "agua": "150",
+      "croissant": "1",
+      "avena": "12",
+      "harina": "10",
+      "azucar": "6",
+      "mantequilla": "7"
+    },
+    "Café o té con dos mini sándwiches de pollo": {
+      "cafe": "6",
+      "agua": "150",
+      "pan": "60",
+      "pollo": "50",
+      "lechuga": "10"
+    },
+    "Café o té con una mini empanada de queso y otra de carne": {
+      "cafe": "6",
+      "agua": "150",
+      "harina": "45",
+      "queso": "18",
+      "res": "18",
+      "aceite": "8"
+    },
+    "Café o té con un brownie y una mini tarta de fruta": {
+      "cafe": "6",
+      "agua": "150",
+      "cacao": "10",
+      "harina": "30",
+      "huevo": "0.5",
+      "mantequilla": "15",
+      "azucar": "15",
+      "fresa": "20"
+    },
+    "Café o té con un mini bagel de queso y una galleta de cacao": {
+      "cafe": "6",
+      "agua": "150",
+      "bagel": "1",
+      "queso": "20",
+      "cacao": "5",
+      "harina": "18",
+      "azucar": "8",
+      "mantequilla": "6"
+    },
+    "Vaso de fruta": {
+      "papaya": "80",
+      "pina": "50"
+    },
+    "Jugo individual": {
+      "naranja": "180",
+      "agua": "40"
+    },
+    "Vaso de yogur con granola": {
+      "yogur": "100",
+      "granola": "22"
+    },
+    "Mini muffin de arándanos": {
+      "harina": "25",
+      "arandano": "12",
+      "huevo": "0.25",
+      "mantequilla": "8",
+      "azucar": "9"
+    },
+    "Galleta de avena y pasas": {
+      "avena": "18",
+      "pasa": "7",
+      "azucar": "6",
+      "mantequilla": "8"
+    },
+    "Brocheta de tomate y queso": {
+      "tomate": "45",
+      "queso": "30"
+    },
+    "Mini quiche de espinaca": {
+      "espinaca": "30",
+      "harina": "25",
+      "mantequilla": "12",
+      "huevo": "0.5",
+      "leche": "20"
+    },
+    "Taza de chocolate caliente": {
+      "leche": "180",
+      "cacao": "12",
+      "azucar": "10"
+    },
+    "Quinoa con legumbres y vegetales": {
+      "quinoa": "65",
+      "lenteja": "40",
+      "zanahoria": "50",
+      "brocoli": "50"
+    },
+    "Pollo con arroz integral y vegetales": {
+      "pollo": "130",
+      "integral": "65",
+      "zanahoria": "50",
+      "brocoli": "50"
+    },
+    "Pescado con quinoa y vegetales": {
+      "pescado": "140",
+      "quinoa": "65",
+      "zanahoria": "50",
+      "brocoli": "50"
+    },
+    "Lentejas con arroz integral, zapallo y ensalada": {
+      "lenteja": "60",
+      "integral": "55",
+      "zapallo": "80",
+      "lechuga": "30"
+    },
+    "Pavo al horno con camote y ensalada de pepino": {
+      "pavo": "135",
+      "camote": "150",
+      "pepino": "70"
+    },
+    "Tofu salteado con quinoa, brócoli y zanahoria": {
+      "tofu": "130",
+      "quinoa": "55",
+      "brocoli": "65",
+      "zanahoria": "50"
+    },
+    "Bowl de garbanzos, cuscús, aguacate y vegetales": {
+      "garbanzo": "55",
+      "cuscus": "55",
+      "aguacate": "50",
+      "zanahoria": "45"
+    },
+    "Tortilla de espinaca con papas al horno y ensalada": {
+      "huevo": "2",
+      "espinaca": "45",
+      "papa": "135",
+      "lechuga": "35"
+    },
+    "Porción de fruta": {
+      "papaya": "80",
+      "pina": "50"
+    },
+    "Sopa de vegetales": {
+      "zanahoria": "55",
+      "zapallo": "85",
+      "cebolla": "15",
+      "agua": "180"
+    },
+    "Hummus con bastones de zanahoria y pepino": {
+      "garbanzo": "40",
+      "aceite": "5",
+      "limon": "5",
+      "zanahoria": "55",
+      "pepino": "55"
+    },
+    "Ensalada pequeña de quinoa y tomate": {
+      "quinoa": "35",
+      "tomate": "60"
+    },
+    "Yogur natural con semillas": {
+      "yogur": "120",
+      "chia": "10"
+    },
+    "Pan integral con aguacate": {
+      "panintegral": "50",
+      "aguacate": "45"
+    },
+    "Vaso de batido de fruta": {
+      "papaya": "90",
+      "leche": "120"
+    },
+    "Pudín de chía con mango": {
+      "chia": "18",
+      "mango": "65",
+      "leche": "100"
+    },
+    "Avena con fruta, semillas y bebida caliente": {
+      "avena": "45",
+      "papaya": "80",
+      "chia": "10",
+      "leche": "100",
+      "cafe": "6",
+      "agua": "150"
+    },
+    "Tostadas integrales con huevo, aguacate y fruta": {
+      "panintegral": "55",
+      "huevo": "1",
+      "aguacate": "45",
+      "papaya": "85"
+    },
+    "Yogur natural con fruta, granola y pan integral": {
+      "yogur": "110",
+      "papaya": "70",
+      "granola": "20",
+      "panintegral": "40"
+    },
+    "Pollo a la parrilla con papas rústicas y ensalada": {
+      "pollo": "150",
+      "papa": "160",
+      "lechuga": "35",
+      "tomate": "35"
+    },
+    "Res a la parrilla con choclo y papas asadas": {
+      "res": "155",
+      "choclo": "85",
+      "papa": "130"
+    },
+    "Costillas de cerdo con yuca y ensalada de col": {
+      "costilla": "170",
+      "yuca": "135",
+      "col": "55"
+    },
+    "Parrillada de res, pollo y chorizo con papas y ensalada": {
+      "res": "85",
+      "pollo": "75",
+      "chorizo": "50",
+      "papa": "130",
+      "lechuga": "40"
+    },
+    "Brochetas de pollo y vegetales con arroz y ensalada": {
+      "pollo": "120",
+      "pimiento": "45",
+      "cebolla": "25",
+      "arroz": "55",
+      "lechuga": "35"
+    },
+    "Lomo de cerdo con plátano asado y ensalada": {
+      "cerdo": "145",
+      "maduro": "100",
+      "lechuga": "35",
+      "tomate": "35"
+    },
+    "Portobellos y vegetales a la parrilla con papas y quinoa": {
+      "portobello": "95",
+      "pimiento": "50",
+      "papa": "125",
+      "quinoa": "45"
+    },
+    "Pescado a la parrilla con yuca y ensalada de tomate": {
+      "pescado": "145",
+      "yuca": "130",
+      "tomate": "65"
+    },
+    "Chorizo a la parrilla": {
+      "chorizo": "85"
+    },
+    "Choclo asado con queso": {
+      "choclo": "100",
+      "queso": "25"
+    },
+    "Porción de yuca dorada": {
+      "yuca": "110",
+      "aceite": "7"
+    },
+    "Porción de chimichurri": {
+      "perejil": "8",
+      "ajo": "3",
+      "aceite": "12",
+      "vinagre": "4"
+    },
+    "Queso a la parrilla con orégano": {
+      "queso": "75",
+      "oregano": "1"
+    },
+    "Ensalada de col y zanahoria": {
+      "col": "70",
+      "zanahoria": "35"
+    },
+    "Papas asadas con crema y cebollín": {
+      "papa": "130",
+      "crema": "25",
+      "cebollin": "3"
+    },
+    "Piña asada con canela": {
+      "pina": "100",
+      "canela": "1"
+    },
+    "Seco de pollo con arroz, maduro y ensalada": {
+      "pollo": "145",
+      "arroz": "65",
+      "maduro": "60",
+      "lechuga": "35"
+    },
+    "Hornado con mote, llapingacho y ensalada": {
+      "cerdo": "140",
+      "mote": "80",
+      "papa": "85",
+      "queso": "15",
+      "lechuga": "30"
+    },
+    "Fritada con mote, maduro y ensalada": {
+      "cerdo": "145",
+      "mote": "80",
+      "maduro": "60",
+      "lechuga": "40"
+    },
+    "Seco de res con arroz, papa y aguacate": {
+      "res": "145",
+      "arroz": "60",
+      "papa": "75",
+      "aguacate": "40"
+    },
+    "Encocado de pescado con arroz y patacones": {
+      "pescado": "145",
+      "coco": "55",
+      "arroz": "55",
+      "verde": "70"
+    },
+    "Guatita con arroz y ensalada de tomate": {
+      "tripa": "130",
+      "mani": "18",
+      "arroz": "60",
+      "tomate": "55"
+    },
+    "Llapingachos con chorizo, huevo, ensalada y salsa de maní": {
+      "papa": "140",
+      "queso": "20",
+      "chorizo": "65",
+      "huevo": "1",
+      "lechuga": "35",
+      "mani": "18"
+    },
+    "Menestra de lentejas con arroz, maduro y vegetales": {
+      "lenteja": "60",
+      "arroz": "55",
+      "maduro": "60",
+      "zanahoria": "45"
+    },
+    "Empanada de viento": {
+      "harina": "45",
+      "queso": "20",
+      "aceite": "8"
+    },
+    "Humita de queso": {
+      "choclo": "95",
+      "queso": "20",
+      "huevo": "0.25",
+      "mantequilla": "7"
+    },
+    "Porción de patacones": {
+      "verde": "100",
+      "aceite": "8"
+    },
+    "Porción de mote con cebolla": {
+      "mote": "95",
+      "cebolla": "12"
+    },
+    "Taza de locro de papa con queso": {
+      "papa": "115",
+      "leche": "45",
+      "queso": "20",
+      "cebolla": "8"
+    },
+    "Maduro asado con queso": {
+      "maduro": "95",
+      "queso": "25"
+    },
+    "Higos con queso": {
+      "higo": "65",
+      "azucar": "18",
+      "queso": "25"
+    },
+    "Vaso de espumilla de guayaba": {
+      "guayaba": "65",
+      "clara": "20",
+      "azucar": "22"
+    },
+    "Espagueti con salsa de tomate y albahaca": {
+      "espagueti": "85",
+      "tomate": "105",
+      "albahaca": "3"
+    },
+    "Espagueti a la boloñesa con carne de res": {
+      "espagueti": "85",
+      "tomate": "95",
+      "res": "80",
+      "cebolla": "15"
+    },
+    "Fettuccine Alfredo con pollo y champiñones": {
+      "fettuccine": "85",
+      "crema": "45",
+      "pollo": "90",
+      "champinon": "45"
+    },
+    "Penne al pesto de albahaca con tomates cherry": {
+      "penne": "85",
+      "albahaca": "12",
+      "aceite": "8",
+      "parmesano": "12",
+      "cherry": "65"
+    },
+    "Lasaña de carne con salsa de tomate y queso": {
+      "lasana": "75",
+      "res": "80",
+      "tomate": "85",
+      "queso": "40"
+    },
+    "Ravioles de espinaca y ricota en salsa de tomate": {
+      "ravioles": "100",
+      "espinaca": "35",
+      "ricota": "35",
+      "tomate": "80"
+    },
+    "Fusilli con brócoli, calabacín, zanahoria y tomate": {
+      "fusilli": "85",
+      "brocoli": "50",
+      "calabacin": "40",
+      "zanahoria": "35",
+      "tomate": "55"
+    },
+    "Linguine con camarones en salsa de ajo y tomate": {
+      "linguine": "85",
+      "camaron": "90",
+      "ajo": "5",
+      "tomate": "80"
+    },
+    "Bruschetta de tomate y albahaca": {
+      "pan": "40",
+      "tomate": "45",
+      "albahaca": "2"
+    },
+    "Antipasto de vegetales asados": {
+      "berenjena": "45",
+      "calabacin": "45",
+      "pimiento": "35",
+      "aceite": "5"
+    },
+    "Pan al ajo con queso": {
+      "pan": "45",
+      "ajo": "3",
+      "queso": "20"
+    },
+    "Ensalada de rúcula y parmesano": {
+      "rucula": "40",
+      "parmesano": "14"
+    },
+    "Taza de crema de tomate": {
+      "tomate": "125",
+      "crema": "20",
+      "cebolla": "10"
+    },
+    "Tiramisú individual": {
+      "bizcocho": "28",
+      "mascarpone": "45",
+      "cafe": "4",
+      "azucar": "8",
+      "cacao": "2"
+    },
+    "Panna cotta con frutos rojos": {
+      "crema": "70",
+      "gelatina": "2",
+      "azucar": "10",
+      "fresa": "30"
+    },
+    "Vaso de limonada con albahaca": {
+      "limon": "30",
+      "albahaca": "3",
+      "agua": "180",
+      "azucar": "10"
+    }
+  }
+}

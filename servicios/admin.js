@@ -1,3 +1,5 @@
+import { avisar } from '../modulos/aviso_pedido/modelo.js';
+import { cancelarVencidos } from './cambios-pedido.js';
 import { ESTADOS, cambiarEstadoSolicitud, listarClientes, listarSolicitudes, resumenSolicitudes, solicitudesDeCliente } from "../repositorios/admin.js";
 import { pagarSolicitudCliente } from "../repositorios/admin.js";
 import { SolicitudInvalida } from "../modelos/solicitud-invalida.js";
@@ -7,6 +9,7 @@ import { transaccion } from '../datos/postgres.js';
 import { validarValor,auditar } from './gestion.js';
 
 export async function resumenAdmin(pool) {
+  await cancelarVencidos(pool);
   const [resumen, recientes] = await Promise.all([
     resumenSolicitudes(pool),
     listarSolicitudes(pool, 5),
@@ -15,6 +18,7 @@ export async function resumenAdmin(pool) {
 }
 
 export async function solicitudesAdmin(pool) {
+  await cancelarVencidos(pool);
   return { solicitudes: await listarSolicitudes(pool) };
 }
 
@@ -23,6 +27,7 @@ export async function clientesAdmin(pool) {
 }
 
 export async function solicitudesCuenta(pool, usuario) {
+  await cancelarVencidos(pool);
   return {
     solicitudes: await solicitudesDeCliente(pool, {
       idUsuario: usuario.id,
@@ -32,15 +37,17 @@ export async function solicitudesCuenta(pool, usuario) {
 }
 
 export async function actualizarEstado(pool, id, estado, usuario) {
+  await cancelarVencidos(pool);
   const identificador = String(id ?? "");
   if (!/^\d+$/u.test(identificador)) throw new SolicitudInvalida("La solicitud indicada no es válida.");
   const codigo = String(estado ?? "").trim().toUpperCase();
   if (!ESTADOS.includes(codigo)) throw new SolicitudInvalida("Selecciona un estado válido para la solicitud.");
   const fila = await transaccion(pool,async db=>{
-    const {rows:[actual]}=await db.query('SELECT estado FROM solicitud WHERE id_solicitud=$1 FOR UPDATE',[identificador]);
+    const {rows:[actual]}=await db.query('SELECT estado,tipo FROM solicitud WHERE id_solicitud=$1 FOR UPDATE',[identificador]);
     if(!actual)return null;
     if(['ENTREGADA','CANCELADA','RECHAZADA'].includes(actual.estado)&&actual.estado!==codigo)throw new SolicitudInvalida('Una solicitud finalizada conserva su estado.');
     const resultado=await cambiarEstadoSolicitud(db,identificador,codigo,usuario.id);
+    if(actual.tipo==='COTIZACION' && actual.estado!==codigo) await avisar(db,identificador,'El estado de la cotización cambió a '+codigo.toLowerCase().replaceAll('_',' ')+'.');
     await auditar(db,usuario,'solicitud','ESTADO',{id_solicitud:identificador,anterior:actual.estado,nuevo:codigo});return resultado;
   });
   if (!fila) throw new SolicitudInvalida("La solicitud ya no existe.");
@@ -128,6 +135,7 @@ export async function eliminarProducto(pool, id) {
 }
 
 export async function pagarOrdenCliente(pool, usuario, id, metodo) {
+  await cancelarVencidos(pool);
   const identificador = String(id ?? "");
   if (!/^\d+$/u.test(identificador)) throw new SolicitudInvalida("La orden indicada no es válida.");
   if (!["TRANSFERENCIA", "TARJETA", "EFECTIVO"].includes(String(metodo ?? "").toUpperCase())) {

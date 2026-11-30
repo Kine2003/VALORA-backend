@@ -26,6 +26,8 @@ Con `NODE_ENV=production`, tanto la API como Prisma Migrate verifican el certifi
 
 ## Migraciones y adopción
 
+La actualización del 30 de noviembre añade los costos unitarios y las tarifas editables de las recetas. Otra migración incorpora propuestas de cambio, avisos y la fecha límite de pago por pedido. El plazo se conserva nulo en los registros anteriores. Las operaciones con varios registros se realizan en una sola transacción. La carga inicial de recetas respeta las recetas que ya registró cocina.
+
 El comando de compilación de Render ejecuta `npm ci && npm run frontend:build && npm run db:migrate`. En una instalación nueva, ejecuta también la semilla una vez para disponer del catálogo.
 
 La primera migración reproduce el esquema PostgreSQL original y sus siete vistas. La segunda incorpora autenticación, gestión, cocina y cargos del equipo. La tercera permite guardar el estado `SIMULADO` sin cambiar los estados de pago anteriores. Los archivos SQL conservan las restricciones `CHECK`, las vistas y los índices parciales que utiliza la aplicación.

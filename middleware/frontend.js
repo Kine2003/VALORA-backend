@@ -6,7 +6,7 @@ const tipos={'.webp':'image/webp','.avif':'image/avif','.html':'text/html; chars
 export async function servirFrontend(peticion,respuesta,ruta) {
   if(!['GET','HEAD'].includes(peticion.method))return false;
   let nombre;try{nombre=decodeURIComponent(ruta==='/'?'/index.html':ruta);}catch{return false;}
-  if(!/^\/(?:index\.html|admin\.html|privacidad\.html|condiciones\.html|(?:assets|js)\/[a-zA-Z0-9_./-]+)$/.test(nombre)||nombre.includes('..')||nombre.includes('/.'))return false;
+  if(!/^\/(?:index\.html|admin\.html|pedidos\.html|privacidad\.html|condiciones\.html|(?:assets|js)\/[a-zA-Z0-9_./-]+)$/.test(nombre)||nombre.includes('..')||nombre.includes('/.'))return false;
   const raiz=resolve(raizBackend,process.env.FRONTEND_DIR||'../VALORA-frontend');
   const archivo=resolve(raiz,'.'+nombre);
   if(!archivo.startsWith(raiz+sep))return false;

@@ -169,6 +169,7 @@ model insumo {
   nombre               String               @db.VarChar(150)
   unidad_base          String               @db.VarChar(20)
   stock_minimo         Decimal              @db.Decimal(14, 6)
+  costo_unitario       Decimal?             @db.Decimal(14, 6)
   requiere_vencimiento Int                  @default(0) @db.SmallInt
   activo               Int                  @default(1) @db.SmallInt
   alergenos_declarados String?
@@ -233,6 +234,10 @@ model opcion_paquete {
   tipo                      String                @db.VarChar(5)
   nombre                    String                @db.VarChar(180)
   precio_adicional_centavos Decimal               @db.Decimal(14, 0)
+  receta_origen             String?               @db.VarChar(12)
+  modo_precio               String                @default("MANUAL") @db.VarChar(8)
+  factor_venta              Decimal               @default(2.5) @db.Decimal(8, 4)
+  precio_manual_centavos    Int?
   consume_inventario        Int                   @default(1) @db.SmallInt
   composicion_lista         Int                   @default(0) @db.SmallInt
   alergenos_declarados      String?
@@ -447,6 +452,10 @@ model solicitud {
   estado_pago              String               @default("PENDIENTE_PAGO") @db.VarChar(20)
   metodo_pago              String?              @db.VarChar(20)
   pagado_en                DateTime?            @db.Timestamp(6)
+  limite_pago              DateTime?            @db.Timestamptz(6)
+  contacto_pedido          Json?
+  cambios                  cambio_pedido[]
+  avisos                   aviso_pedido[]
   referencia_pago          String?              @db.VarChar(100)
   creado_en                DateTime             @default(dbgenerated("CURRENT_TIMESTAMP(6)")) @db.Timestamp(6)
   inventario_descontado_en DateTime?            @db.Timestamp(6)
@@ -461,6 +470,7 @@ model solicitud {
   other_solicitud          solicitud[]          @relation("solicitudTosolicitud")
   servicio_contratado      servicio_contratado? @relation(fields: [id_servicio_contratado], references: [id_servicio_contratado], onDelete: NoAction, onUpdate: NoAction, map: "fk_r21")
 
+  @@index([limite_pago], map: "ix_solicitud_limite_pago")
   @@unique([id_servicio_contratado, fecha_evento], map: "ux_sol_serv_fecha")
 }
 
@@ -484,6 +494,8 @@ model usuario {
   correo_verificado Int                @default(0) @db.SmallInt
   creado_en         DateTime           @default(dbgenerated("CURRENT_TIMESTAMP(6)")) @db.Timestamp(6)
   ultimo_acceso     DateTime?          @db.Timestamp(6)
+  cambios_creados cambio_pedido[] @relation("autor_cambio")
+  cambios_revisados cambio_pedido[] @relation("revisor_cambio")
   auditoria_admin   auditoria_admin[]
   cliente           cliente?
   compra            compra[]
@@ -505,4 +517,29 @@ model usuario_rol {
   rol         rol      @relation(fields: [id_rol], references: [id_rol], onDelete: NoAction, onUpdate: NoAction, map: "fk_r02")
 
   @@id([id_usuario, id_rol])
+}
+
+model cambio_pedido {
+  id_cambio BigInt @id @default(autoincrement())
+  id_solicitud BigInt
+  anterior Json
+  propuesta Json
+  estado String @db.VarChar(12)
+  creado_en DateTime @default(now()) @db.Timestamptz(6)
+  id_actor BigInt
+  resuelto_en DateTime? @db.Timestamptz(6)
+  id_revisor BigInt?
+  solicitud solicitud @relation(fields:[id_solicitud], references:[id_solicitud], onDelete: NoAction, onUpdate: NoAction)
+  autor usuario @relation("autor_cambio", fields:[id_actor], references:[id_usuario], onDelete: NoAction, onUpdate: NoAction)
+  revisor usuario? @relation("revisor_cambio", fields:[id_revisor], references:[id_usuario], onDelete: NoAction, onUpdate: NoAction)
+  @@unique([id_solicitud], map:"ux_cambio_pendiente", where: raw("((estado)::text = 'PENDIENTE'::text)"))
+}
+
+model aviso_pedido {
+  id_aviso BigInt @id @default(autoincrement())
+  id_solicitud BigInt
+  mensaje String
+  creado_en DateTime @default(now()) @db.Timestamptz(6)
+  solicitud solicitud @relation(fields:[id_solicitud], references:[id_solicitud], onDelete: NoAction, onUpdate: NoAction)
+  @@index([id_solicitud, creado_en(sort: Desc)], map:"ix_aviso_pedido")
 }

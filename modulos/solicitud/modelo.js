@@ -1,3 +1,4 @@
+import { protegerEdicionParcial } from '../../servicios/cambios-pedido.js';
 import { definirTabla } from '../modelo-tabla.js';
 
 export default definirTabla({
@@ -6,6 +7,9 @@ export default definirTabla({
   claves: ['id_solicitud'],
   visibles: ['id_solicitud', 'id_cliente', 'id_servicio', 'id_tipo_comida', 'id_gestionado_por', 'id_solicitud_origen', 'tipo', 'estado', 'fecha_evento', 'hora_evento', 'personas', 'entrega', 'direccion', 'mensaje', 'id_servicio_contratado', 'costo_entrega_centavos', 'estado_pago', 'metodo_pago', 'pagado_en', 'referencia_pago', 'creado_en', 'inventario_descontado_en'],
   editables: ['fecha_evento', 'hora_evento', 'direccion', 'mensaje'],
+  async antesDeGuardar({db,fila,valores}) {
+    if (fila.tipo==='PEDIDO') await protegerEdicionParcial(db,fila.id_solicitud,valores);
+  },
   alta: false,
   baja: null,
   equipo: {

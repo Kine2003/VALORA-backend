@@ -1,3 +1,5 @@
+import { cambiarPedido, revisarCambio, cancelarVencidos, editarCotizacion } from './servicios/cambios-pedido.js';
+import { leerAvisos } from './modulos/aviso_pedido/modelo.js';
 import { panelEquipo, confirmarEntrega } from './servicios/equipo.js';
 import { createServer } from "node:http";
 import { pathToFileURL } from "node:url";
@@ -73,8 +75,12 @@ export function crearServidor(serviciosApi) {
 }
 
 export function serviciosDeAplicacion(pool, prisma = crearPrisma(pool)) {
-  const salud = () => comprobarConexion(pool);
+  const salud = async () => { await comprobarConexion(pool); await cancelarVencidos(pool); };
   return {
+      avisos: async id=>{ await cancelarVencidos(pool); return leerAvisos(pool,id); },
+      cambiarPedido: (id,d,u,directo)=>cambiarPedido(pool,id,d,u,directo),
+      revisarCambio: (id,cambio,aprobar,u)=>revisarCambio(pool,id,cambio,aprobar,u),
+      editarCotizacion: (id,d,u)=>editarCotizacion(pool,id,d,u),
       panelEquipo:u=>panelEquipo(pool,u), confirmarEntrega:(id,d,u)=>confirmarEntrega(pool,id,d,u),
       salud, servicios: () => servicios(prisma), productos: () => productos(pool),
       cotizar: (datos, usuarioId) => cotizar(pool, datos, usuarioId),
@@ -115,6 +121,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   try {
     configuracionJwt();
     await comprobarConexion(pool);
+    await cancelarVencidos(pool);
+    const reloj = setInterval(()=>cancelarVencidos(pool).catch(error=>console.error('Error al comprobar los plazos de pago:',error.code||error.name)),60000);
+    reloj.unref();
     const servidor=crearServidor(serviciosDeAplicacion(pool));
     const puerto = Number(process.env.PORT || 3000);
     servidor.on("error", async error => {

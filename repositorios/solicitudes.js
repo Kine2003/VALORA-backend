@@ -29,23 +29,28 @@ export async function buscarTipoComida(db, codigo) {
 
 export async function insertarCotizacion(db, cliente, idComida, datos) {
   const { rows } = await db.query(
-    "INSERT INTO solicitud (id_cliente, id_servicio, id_tipo_comida, tipo, estado, fecha_evento, personas, mensaje) VALUES ($1, $2, $3, 'COTIZACION', 'NUEVA', $4, $5, $6) RETURNING id_solicitud",
-    [cliente, datos.servicio, idComida, datos.fecha || null, datos.personas ? Number(datos.personas) : null, datos.mensaje],
+    "INSERT INTO solicitud (id_cliente, id_servicio, id_tipo_comida, tipo, estado, fecha_evento, personas, mensaje, contacto_pedido) VALUES ($1, $2, $3, 'COTIZACION', 'NUEVA', $4, $5, $6, $7) RETURNING id_solicitud",
+    [cliente, datos.servicio, idComida, datos.fecha || null, datos.personas ? Number(datos.personas) : null, datos.mensaje, JSON.stringify(datos)],
   );
   return String(rows[0].id_solicitud);
 }
 
-export async function insertarPedido(db, cliente, contacto, costoEntrega, detalles, lineas) {
+export async function insertarPedido(db, cliente, contacto, costoEntrega, detalles, lineas, limitePago) {
   const { rows: solicitudes } = await db.query(
-    "INSERT INTO solicitud (id_cliente, tipo, estado, fecha_evento, hora_evento, entrega, direccion, mensaje, costo_entrega_centavos) VALUES ($1, 'PEDIDO', 'NUEVA', $2, $3, $4, $5, $6, $7) RETURNING id_solicitud",
-    [cliente, contacto.fecha, contacto.hora, contacto.entrega.toUpperCase(), contacto.entrega === "domicilio" ? contacto.direccion : null, contacto.notas || null, costoEntrega],
+    "INSERT INTO solicitud (id_cliente, tipo, estado, fecha_evento, hora_evento, entrega, direccion, mensaje, costo_entrega_centavos, limite_pago, contacto_pedido) VALUES ($1, 'PEDIDO', 'NUEVA', $2, $3, $4, $5, $6, $7,$8,$9) RETURNING id_solicitud",
+    [cliente, contacto.fecha, contacto.hora, contacto.entrega.toUpperCase(), contacto.entrega === "domicilio" ? contacto.direccion : null, contacto.notas || null, costoEntrega, limitePago, JSON.stringify(contacto)],
   );
   const solicitud = solicitudes[0];
+  await insertarLineas(db, solicitud.id_solicitud, detalles, lineas);
+  return String(solicitud.id_solicitud);
+}
+
+export async function insertarLineas(db, id, detalles, lineas) {
   for (const [indice, { oferta, menu, extras }] of detalles.entries()) {
     const linea = lineas[indice];
     const { rows: detallesInsertados } = await db.query(
       "INSERT INTO detalle_solicitud (id_solicitud, id_menu, personas, precio_base_centavos, precio_menu_centavos, notas) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id_detalle",
-      [solicitud.id_solicitud, menu.id, linea.personas, oferta.precioCentavos, menu.extraCentavos, linea.notas?.trim() || null],
+      [id, menu.id, linea.personas, oferta.precioCentavos, menu.extraCentavos, linea.notas?.trim() || null],
     );
     const detalle = detallesInsertados[0];
     for (const extra of extras) {
@@ -55,5 +60,4 @@ export async function insertarPedido(db, cliente, contacto, costoEntrega, detall
       );
     }
   }
-  return String(solicitud.id_solicitud);
 }

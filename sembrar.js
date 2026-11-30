@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import pg from "pg";
 import { configuracionMigracion } from "./datos/postgres.js";
 import { crearPrisma } from "./datos/prisma.js";
+import { completarRecetario } from "./datos/recetario.js";
 import { TIPOS_COMIDA, validarProductos } from "./lib/cart.js";
 import { hashearClave } from "./lib/passwords.js";
 import { validarCatalogo } from "./lib/validar-catalogo.js";
@@ -83,6 +84,7 @@ try {
     await db.paquete_tipo_comida.createMany({ data: ofertas, skipDuplicates: true });
     await db.opcion_paquete.createMany({ data: opciones, skipDuplicates: true });
   }, { timeout: 60_000 });
+  await completarRecetario(pool);
   console.log("Catálogo de Válora cargado en PostgreSQL.");
 } finally {
   await prisma.$disconnect();

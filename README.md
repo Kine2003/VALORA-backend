@@ -53,6 +53,12 @@ Las escrituras usan JSON y el encabezado `Origin` configurado. El acceso JWT dur
 
 ## Reglas para la demostración
 
+**Mis órdenes** conserva la selección que el cliente está armando. **Mis pedidos** muestra lo que ya registró y permite solicitar cambios. El administrador revisa las propuestas desde las notificaciones. Hasta que las aprueba, se conservan los datos del pedido aceptado. Los avisos de pedidos y de inventario se pueden consultar por separado.
+
+Los pedidos nuevos se pagan hasta el final del día que cae quince días antes del evento, en hora de Ecuador continental. Por ejemplo, para un evento el 30 de noviembre, el último día de pago es el 15 de noviembre. Si el pedido sigue pendiente al vencer el plazo, el backend guarda la cancelación en PostgreSQL. Elegir efectivo deja el importe pendiente. La política se aplica desde la actualización y conserva los pedidos históricos. GitHub Actions llama al servicio a las 00:07 de Ecuador para que pueda reconciliar vencimientos si Render está suspendido. La ejecución programada puede retrasarse.
+
+El menú se carga con recetas y costos iniciales de referencia. En cocina se pueden modificar ingredientes, cantidades por porción y costos unitarios. En modo receta, el precio parte de la suma de cada cantidad multiplicada por su costo unitario y aplica el factor de venta del plato. En modo manual se usa el precio que establece el administrador. Un cambio de catálogo afecta a nuevas selecciones. Los detalles guardados con cada pedido conservan los importes aceptados.
+
 Una receta expresa ingredientes por porción en gramos, mililitros o unidades. Por ejemplo, registra un kilo de arroz como 1000 g. Si dos platos comparten arroz, la planificación conjunta calcula el consumo de ambos antes de registrar producción. La compra recibe lotes y la producción descuenta existencias por vencimiento en una transacción. Los platos del catálogo necesitan cantidades reales para calcular su capacidad.
 
 El checkout es una simulación. Tarjeta y transferencia dejan el estado de pago en `SIMULADO`. Efectivo deja el cobro pendiente. El estado de preparación del pedido y el estado de pago son independientes. La aplicación no procesa dinero ni emite comprobantes electrónicos del SRI.

@@ -1,4 +1,23 @@
 import { consultarServicios, consultarProductos, listarCatalogoAdmin } from "../repositorios/catalogo.js";
+import { desglosarReceta } from "../lib/precio-receta.js";
+
+export function opcionesConPrecios(oferta, opciones) {
+  const precioBase = Number(oferta.precio_base_centavos);
+  const menus = [], extras = [];
+  for (const opcion of opciones) {
+    const receta = desglosarReceta(opcion, opcion.ingredientes);
+    const esMenu = opcion.tipo === 'MENU';
+    let precio = opcion.precio_manual_centavos ?? (Number(opcion.precio_adicional_centavos) + (esMenu ? precioBase : 0));
+    if (opcion.modo_precio === 'RECETA') {
+      if (receta.importePorPorcion === null) continue;
+      precio = Number(receta.importePorPorcion.replace('.', ''));
+    }
+    const { id, codigo, nombre } = opcion;
+    (esMenu ? menus : extras).push({ id, codigo, nombre, receta, precioCentavos: precio });
+  }
+  const base = menus.length ? Math.min(...menus.map(m => m.precioCentavos)) : precioBase;
+  return { precioCentavos: base, menus: menus.map(({ precioCentavos, ...m }) => ({ ...m, extraCentavos: precioCentavos - base })), extras };
+}
 
 export async function servicios(prisma) {
   const filas = await consultarServicios(prisma);
@@ -23,15 +42,9 @@ export async function productos(db) {
         const seleccion = opciones.filter(opcion => opcion.id_paquete === paquete.id && opcion.tipoComida === oferta.tipoComida);
         return {
           tipoComida: oferta.tipoComida,
-          precioCentavos: Number(oferta.precio_base_centavos),
+          ...opcionesConPrecios(oferta, seleccion),
           minPersonas: Number(oferta.min_personas),
           maxPersonas: Number(oferta.max_personas),
-          menus: seleccion.filter(opcion => opcion.tipo === "MENU").map(({ id, codigo, nombre, precio_adicional_centavos }) => ({
-            id, codigo, nombre, extraCentavos: Number(precio_adicional_centavos),
-          })),
-          extras: seleccion.filter(opcion => opcion.tipo === "EXTRA").map(({ id, codigo, nombre, precio_adicional_centavos }) => ({
-            id, codigo, nombre, precioCentavos: Number(precio_adicional_centavos),
-          })),
         };
       }).filter(oferta => oferta.menus.length > 0),
     })).filter(paquete => paquete.ofertas.length > 0),

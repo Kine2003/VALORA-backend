@@ -5,8 +5,8 @@ export default definirTabla({
   nombre: 'insumo',
   seccion: 'inventario',
   claves: ['id_insumo'],
-  visibles: ['id_insumo', 'codigo', 'nombre', 'unidad_base', 'stock_minimo', 'requiere_vencimiento', 'activo', 'alergenos_declarados'],
-  editables: ['codigo', 'nombre', 'unidad_base', 'stock_minimo', 'requiere_vencimiento', 'activo', 'alergenos_declarados'],
+  visibles: ['id_insumo', 'codigo', 'nombre', 'unidad_base', 'stock_minimo', 'requiere_vencimiento', 'activo', 'alergenos_declarados', 'costo_unitario'],
+  editables: ['codigo', 'nombre', 'unidad_base', 'stock_minimo', 'requiere_vencimiento', 'activo', 'alergenos_declarados', 'costo_unitario'],
   alta: true,
   baja: 'desactivar',
   equipo: {

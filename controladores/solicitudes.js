@@ -16,7 +16,7 @@ const reglasCotizacion = {
 
 const texto = valor => typeof valor === "string" ? valor.trim() : "";
 
-function validarCotizacion(datos) {
+export function validarCotizacion(datos) {
   return Object.fromEntries(Object.entries(reglasCotizacion).map(([campo, [id, required, minLength, maxLength]]) => {
     const value = texto(datos?.[campo]);
     const error = obtenerErrorCampo({ id, required, minLength, maxLength, value, validity: {} });
@@ -25,14 +25,14 @@ function validarCotizacion(datos) {
   }));
 }
 
-function validarPedido(datos) {
+export function validarPedido(datos) {
   const contacto = Object.fromEntries(
     ["nombre", "correo", "telefono", "fecha", "hora", "entrega", "direccion", "notas"]
       .map(campo => [campo, texto(datos?.contacto?.[campo])]),
   );
-  const [error] = Object.values(validarCliente(contacto));
+  const [error] = Object.values(validarCliente(contacto, new Intl.DateTimeFormat("en-CA", { timeZone: "America/Guayaquil" }).format(new Date())));
   if (error) throw new SolicitudInvalida(error);
-  if (new Date(contacto.fecha + "T" + contacto.hora).getTime() <= Date.now()) {
+  if (new Date(contacto.fecha + "T" + contacto.hora + ":00-05:00").getTime() <= Date.now()) {
     throw new SolicitudInvalida("Elige una fecha y hora futuras para tu evento.");
   }
   const lineas = datos?.lineas;

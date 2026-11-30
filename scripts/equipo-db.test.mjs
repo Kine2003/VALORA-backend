@@ -12,7 +12,7 @@ const tag=randomUUID();
 const {rows:[u]}=await pool.query('INSERT INTO usuario(nombre,correo,password_hash,activo) VALUES($1,$2,$3,0) RETURNING id_usuario',['Prueba entregas','entrega-'+tag+'@example.invalid','sin-acceso']);
 const {rows:[c]}=await pool.query('INSERT INTO cliente(nombre,correo,telefono) VALUES($1,$2,$3) RETURNING id_cliente',['Cliente sintético','cliente-'+tag+'@example.invalid','0000000000']);
 let pedido;
-after(async()=>{try{await pool.query('DELETE FROM auditoria_admin WHERE id_usuario=$1',[u.id_usuario]);if(pedido)await pool.query('DELETE FROM solicitud WHERE id_solicitud=$1',[pedido]);await pool.query('DELETE FROM cliente WHERE id_cliente=$1',[c.id_cliente]);await pool.query('DELETE FROM usuario WHERE id_usuario=$1',[u.id_usuario]);}finally{await pool.end();}});
+after(async()=>{try{await pool.query('DELETE FROM auditoria_admin WHERE id_usuario=$1',[u.id_usuario]);if(pedido)await pool.query('DELETE FROM aviso_pedido WHERE id_solicitud=$1',[pedido]);if(pedido)await pool.query('DELETE FROM solicitud WHERE id_solicitud=$1',[pedido]);await pool.query('DELETE FROM cliente WHERE id_cliente=$1',[c.id_cliente]);await pool.query('DELETE FROM usuario WHERE id_usuario=$1',[u.id_usuario]);}finally{await pool.end();}});
 const actor={id:String(u.id_usuario),roles:['CONDUCTOR']};
 
 test('dos confirmaciones concurrentes generan una sola entrega y auditoría',async()=>{

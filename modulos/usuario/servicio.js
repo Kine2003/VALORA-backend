@@ -6,7 +6,7 @@ import { error, objeto, validarValor } from '../validacion.js';
 
 export async function crearCuentaAdmin(pool,datos,usuario) {
   if(!usuario.roles.includes('ADMINISTRADOR'))throw error('Requiere administración.',403);
-  if(!objeto(datos)||typeof datos.password!=='string'||datos.password.length<15||datos.password.length>128)throw error('La contraseña debe tener entre 15 y 128 caracteres.');
+  if(!objeto(datos)||typeof datos.password!=='string'||datos.password.length<8||datos.password.length>128)throw error('La contraseña debe tener entre 8 y 128 caracteres.');
   const nombre=validarValor({nombre:'nombre',tipo:'text',longitud:120,requerido:true},datos.nombre);
   const correo=validarValor({nombre:'correo',tipo:'text',longitud:254,requerido:true,login:true},datos.correo);
   const roles=datos.roles;

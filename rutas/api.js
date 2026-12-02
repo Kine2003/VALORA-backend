@@ -65,6 +65,7 @@ const rutas = [
   ["/admin/gestion", { metodo: "GET", equipo: true, tablas: true, ejecutar: (api,_d,_p,u)=>api.metadatosGestion(u) }],
   ...rutasGestion,
   ['/admin/cocina',{metodo:'GET',equipo:true,area:'cocina',ejecutar:api=>api.consultarCocina()}],
+  ['/admin/cocina/asignar-proveedor',{metodo:'POST',soloAdmin:true,ejecutar:(api,d)=>api.asignarProveedor(d)}],
   ['/admin/cocina/platos',{metodo:'POST',equipo:true,area:'cocina',estado:201,ejecutar:(api,d,_p,u)=>api.crearPlato(d,u)}],
   ...['recetas','compras','produccion','planificar'].map((recurso,i)=>['/admin/cocina/'+recurso,{metodo:'POST',equipo:true,area:i===0?'cocina':'inventario',ejecutar:(api,d,_p,u)=>api[['guardarReceta','registrarCompra','registrarProduccion','planificarCocina'][i]](d,u)}]),
 ];

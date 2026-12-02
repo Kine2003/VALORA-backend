@@ -185,14 +185,20 @@ export async function resumenSolicitudes(db) {
 export async function listarClientes(db) {
   const { rows } = await db.query(
     `${TOTALES}
-     SELECT c.id_cliente, c.nombre, c.empresa, c.correo, c.telefono, c.creado_en,
+     SELECT * FROM (SELECT c.id_cliente::text AS id_cliente, c.nombre, c.empresa, c.correo, c.telefono, c.creado_en,
             COUNT(t.id_solicitud)::int AS solicitudes,
             COALESCE(SUM(t.total), 0) AS total,
             MAX(t.creado_en) AS ultima_solicitud
      FROM cliente c
      LEFT JOIN totales t ON t.id_cliente = c.id_cliente
      GROUP BY c.id_cliente
-     ORDER BY MAX(t.creado_en) DESC NULLS LAST, c.creado_en DESC
+     UNION ALL
+     SELECT 'usuario-' || u.id_usuario,u.nombre,NULL,u.correo,NULL,u.creado_en,0,0,NULL
+     FROM usuario u
+     WHERE EXISTS (SELECT 1 FROM usuario_rol ur JOIN rol r USING(id_rol)
+                   WHERE ur.id_usuario=u.id_usuario AND r.codigo IN ('CLIENTE','USUARIO') AND r.activo=1)
+       AND NOT EXISTS (SELECT 1 FROM cliente c WHERE c.id_usuario=u.id_usuario)
+     ) directorio ORDER BY ultima_solicitud DESC NULLS LAST, creado_en DESC, id_cliente
      LIMIT 300`,
   );
   return rows.map(fila => ({
@@ -253,6 +259,25 @@ export async function pagarSolicitudCliente(db, id, idUsuario, metodo) {
   ), aviso AS (
     INSERT INTO aviso_pedido(id_solicitud,mensaje)
     SELECT id_solicitud,'El cliente eligió efectivo. El pedido sigue pendiente de pago.' FROM elegido WHERE $5
+  ), porciones AS (
+    SELECT d.id_menu AS opcion,d.personas FROM elegido p JOIN detalle_solicitud d USING(id_solicitud) WHERE NOT $5
+    UNION ALL SELECT e.id_extra,d.personas FROM elegido p JOIN detalle_solicitud d USING(id_solicitud) JOIN extra_solicitud e USING(id_detalle) WHERE NOT $5
+  ), demanda AS (
+    SELECT c.id_insumo,SUM(c.cantidad_por_persona*p.personas) AS necesario
+    FROM porciones p JOIN composicion_opcion c ON c.id_opcion=p.opcion GROUP BY c.id_insumo
+  ), faltas AS (
+    SELECT i.nombre||' ('||trim_scale(d.necesario-disponible.cantidad)||' '||i.unidad_base||')' AS detalle
+    FROM demanda d JOIN insumo i USING(id_insumo)
+    CROSS JOIN LATERAL (SELECT COALESCE(SUM(CASE WHEN k.tipo IN ('ENTRADA','AJUSTE_E') THEN k.cantidad ELSE -k.cantidad END),0) AS cantidad
+      FROM lote_insumo l JOIN kardex k USING(id_lote) WHERE l.id_insumo=i.id_insumo AND i.activo=1 AND l.bloqueado=0
+      AND (l.fecha_vencimiento>=CURRENT_DATE OR (l.fecha_vencimiento IS NULL AND i.requiere_vencimiento=0))) disponible
+    WHERE d.necesario>disponible.cantidad
+    UNION SELECT o.nombre||' (receta pendiente)' FROM porciones p JOIN opcion_paquete o ON o.id_opcion=p.opcion
+      WHERE o.composicion_lista=0 OR NOT EXISTS(SELECT 1 FROM composicion_opcion c WHERE c.id_opcion=o.id_opcion)
+  ), alerta AS (
+    INSERT INTO auditoria_admin(id_usuario,recurso,accion,clave)
+      SELECT $4,'faltante_pedido','PAGO',jsonb_build_object('pedidoId',($3::bigint)::text,'faltantes',string_agg(detalle,', ' ORDER BY detalle))
+      FROM faltas HAVING count(*)>0
   ) SELECT * FROM elegido`,[efectivo?'PENDIENTE_PAGO':'SIMULADO',metodo,id,idUsuario,efectivo]);
   return rows[0] ?? null;
 }

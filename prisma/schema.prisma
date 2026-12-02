@@ -86,6 +86,7 @@ model contrato {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model detalle_compra {
+  importe_compra       Decimal? @db.Decimal(24, 2)
   id_detalle_compra    BigInt   @id @default(autoincrement())
   id_compra            BigInt
   id_insumo            BigInt

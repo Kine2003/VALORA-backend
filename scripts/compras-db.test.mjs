@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
-import { ajustarStock, consultarCocina, consultarFacturaCompra, registrarCompra } from '../servicios/cocina.js';
+import { asignarProveedor, guardarReceta, ajustarStock, consultarCocina, consultarFacturaCompra, registrarCompra } from '../servicios/cocina.js';
 import { leerAvisos } from '../modulos/aviso_pedido/modelo.js';
 
 process.loadEnvFile(new URL('../.env',import.meta.url));
@@ -22,6 +22,8 @@ test('compras por lote, promedio ponderado, comprobante y ajuste de existencias'
     const primero=await crearInsumo(), segundo=await crearInsumo();
     const linea=(idInsumo,cantidad,precioUnitario)=>({idInsumo,cantidad,precioUnitario,codigoLote:randomUUID()});
     const datos={referencia:randomUUID(),idProveedor:proveedor,lineas:[linea(primero,'2','1'),linea(segundo,'5','0.1'),linea(primero,'6','3')]};
+    await assert.rejects(registrarCompra(contexto,datos,usuario));
+    for(const insumo of [primero,segundo])await db.query("INSERT INTO proveedor_insumo(id_proveedor,id_insumo,plazo_entrega_dias,compra_minima_base) VALUES($1,$2,0,0)",[proveedor,insumo]);
     const compra=await registrarCompra(contexto,datos,usuario);
     assert.equal(compra.factura.total,'20.50');
     assert.equal((await db.query('SELECT precio_referencia_base FROM proveedor_insumo WHERE id_proveedor=$1 AND id_insumo=$2',[proveedor,primero])).rows[0].precio_referencia_base,'3.0000');
@@ -44,6 +46,30 @@ test('compras por lote, promedio ponderado, comprobante y ajuste de existencias'
     await db.query('DELETE FROM composicion_opcion WHERE id_opcion=$1',[menu.idOpcion]);
     await db.query('INSERT INTO composicion_opcion(id_opcion,id_insumo,cantidad_por_persona) VALUES($1,$2,2)',[menu.idOpcion,primero]);
     await db.query('UPDATE opcion_paquete SET composicion_lista=1 WHERE id_opcion=$1',[menu.idOpcion]);
+    const cantidadBase=async(idInsumo,unidad,cantidad,precioUnitario,contenido)=>{
+      const datos={idProveedor:proveedor,referencia:randomUUID(),lineas:[{idInsumo,unidad,cantidad,precioUnitario,...(contenido?{contenido}:{})}]};
+      return (await registrarCompra(contexto,datos,usuario)).factura;
+    };
+    const arroz=await crearInsumo();
+    await asignarProveedor(contexto,{idProveedor:proveedor,idInsumo:arroz});
+    const kg=await cantidadBase(arroz,'KG','2','3.45');
+    assert.equal(kg.total,'6.90');assert.equal(kg.lineas[0].cantidad,'2000.000000');
+    const libra=await cantidadBase(arroz,'LB','1','2.49');
+    assert.equal(libra.total,'2.49');assert.equal(libra.lineas[0].cantidad,'453.592370');
+    const tomate=await crearInsumo();
+    await db.query("UPDATE insumo SET unidad_base='UNIDAD' WHERE id_insumo=$1",[tomate]);
+    await asignarProveedor(contexto,{idProveedor:proveedor,idInsumo:tomate});
+    const cajas=await cantidadBase(tomate,'PACA','2','4.99','12');
+    assert.equal(cajas.total,'9.98');assert.equal(cajas.lineas[0].cantidad,'24.000000');
+    await assert.rejects(cantidadBase(tomate,'KG','1','1'));
+    const otroMenu=cocina.recetas.find(r=>r.idOpcion!==menu.idOpcion);
+    await guardarReceta(contexto,{idOpcion:otroMenu.idOpcion,ingredientes:[{idInsumo:tomate,cantidad:'1/4',unidad:'UNIDAD'}]},usuario);
+    assert.equal((await consultarCocina(contexto)).recetas.find(r=>r.idOpcion===otroMenu.idOpcion).capacidad,'96');
+    await db.query('UPDATE proveedor SET activo=0 WHERE id_proveedor=$1',[proveedor]);
+    assert.equal((await db.query('SELECT activo FROM proveedor_insumo WHERE id_proveedor=$1 AND id_insumo=$2',[proveedor,tomate])).rows[0].activo,0);
+    const otro=(await db.query("INSERT INTO proveedor(identificacion,razon_social) VALUES($1,'Otro proveedor') RETURNING id_proveedor",[randomUUID().slice(0,25)])).rows[0].id_proveedor;
+    await asignarProveedor(contexto,{idInsumo:tomate,idProveedor:otro});
+    assert((await consultarCocina(contexto)).proveedores.find(p=>p.id===otro).insumos.includes(tomate));
     // Las ventas temporales aíslan el promedio de los pedidos previos de la base compartida.
     await db.query("CREATE TEMP TABLE solicitud(id_solicitud bigint,tipo text,estado_pago text,estado text); CREATE TEMP TABLE detalle_solicitud(id_detalle bigint,id_solicitud bigint,id_menu text,personas bigint,precio_base_centavos numeric,precio_menu_centavos numeric); CREATE TEMP TABLE extra_solicitud(id_detalle bigint,id_extra text,precio_centavos numeric)");
     await db.query("INSERT INTO solicitud VALUES(1,'PEDIDO','PAGADO','ENTREGADA'),(2,'PEDIDO','SIMULADO','CONFIRMADA'),(3,'PEDIDO','PENDIENTE_PAGO','NUEVA')");

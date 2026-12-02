@@ -51,5 +51,5 @@ export function recibirCotizacion(api, datos, _peticion, usuario) {
 
 export function recibirPedido(api, datos, _peticion, usuario) {
   const { contacto, lineas } = validarPedido(datos);
-  return api.guardarPedido(contacto, lineas, usuario?.id ?? null);
+  return api.guardarPedido(contacto, lineas, usuario?.id ?? null, datos.totalEsperado);
 }

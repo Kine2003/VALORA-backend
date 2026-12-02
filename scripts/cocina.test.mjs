@@ -87,6 +87,7 @@ if (process.env.COCINA_TEST_DATABASE_URL) test('PostgreSQL: compra idempotente, 
     const proveedor = (await pool.query('INSERT INTO proveedor(identificacion,razon_social) VALUES($1,$2) RETURNING id_proveedor::text', [marca.slice(0, 30), 'Prueba cocina'])).rows[0].id_proveedor;
     const insumo = (await pool.query("INSERT INTO insumo(codigo,nombre,unidad_base,stock_minimo) VALUES($1,'Ingrediente prueba','G',0) RETURNING id_insumo::text", [marca])).rows[0].id_insumo;
     for (const opcion of opciones) await guardarReceta(pool, { idOpcion: opcion.id_opcion, ingredientes: [{ idInsumo: insumo, cantidad: '0.3' }] }, usuario);
+    await pool.query("INSERT INTO proveedor_insumo(id_proveedor,id_insumo,plazo_entrega_dias,compra_minima_base) VALUES($1,$2,0,0)",[proveedor,insumo]);
     const datosCompra = { idInsumo: insumo, cantidad: '0.9', precioUnitario: '0.1234', idProveedor: proveedor, codigoLote: marca, referencia: `compra-${marca}` };
     const compras = await Promise.all([registrarCompra(pool, datosCompra, usuario), registrarCompra(pool, datosCompra, usuario)]);
     assert.equal(compras[0].idCompra, compras[1].idCompra);

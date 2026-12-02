@@ -98,8 +98,8 @@ export async function registrarCliente(pool, datos, contexto) {
     throw errorAuth("Escribe un correo válido.");
   if (!/^\+?[0-9\s()\-]{9,25}$/u.test(telefono))
     throw errorAuth("Escribe un teléfono válido.");
-  if (typeof clave !== "string" || clave.length < 15 || clave.length > 128)
-    throw errorAuth("La contraseña debe tener entre 15 y 128 caracteres.");
+  if (typeof clave !== "string" || clave.length < 8 || clave.length > 128)
+    throw errorAuth("La contraseña debe tener entre 8 y 128 caracteres.");
   await limitar(pool, correo, contexto);
   const hash = await hashearClave(clave);
   try {

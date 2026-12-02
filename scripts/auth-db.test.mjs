@@ -16,7 +16,7 @@ const {huellaToken,firmarAcceso}=await import('../lib/autorizacion.js');
 const pool=new pg.Pool({host:'127.0.0.1',port:5432,database:'valora_operacion_pruebas',user:process.env.DB_USER||'valora_app',password:process.env.DB_PASSWORD,ssl:false});
 const sufijo=randomBytes(10).toString('hex');
 const correo=`auth-${sufijo}@example.invalid`;
-const password=randomBytes(24).toString('base64url');
+const password=randomBytes(6).toString('base64url'); // Ocho caracteres, el mínimo de registro.
 const contexto={ip:`prueba-auth-${sufijo}`};
 const ids=[];
 let registro;
@@ -33,6 +33,7 @@ after(async()=>{
 });
 assert.equal((await pool.query('SELECT current_database() AS nombre')).rows[0].nombre,'valora_operacion_pruebas');
 test('registro real ignora elevación, guarda scrypt fuerte y hashes de sesión',async()=>{
+ await assert.rejects(registrarCliente(pool,{nombre:'Prueba autenticación',correo,telefono:'0999999999',password:password.slice(1)},contexto),/8 y 128/u);
  registro=await registrarCliente(pool,{nombre:'Prueba autenticación',correo,telefono:'0999999999',password,roles:['ADMINISTRADOR'],activo:1},contexto);
  ids.push(registro.usuario.id);
  assert.deepEqual(new Set(registro.usuario.roles),new Set(['USUARIO','CLIENTE']));

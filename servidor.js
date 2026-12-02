@@ -12,7 +12,7 @@ import { cerrarSesion, iniciarSesion, obtenerSesion, registrarCliente, renovarSe
 import { cabecerasSeguridad, validarOrigen } from './middleware/seguridad.js';
 import { configuracionJwt } from './lib/autorizacion.js';
 import { metadatosGestion,listarTabla,obtenerFilaTabla,modificarTabla,crearCuentaAdmin,revocarSesionAdmin,cambiarFactura } from './servicios/gestion.js';
-import {consultarCocina,guardarReceta,consultarFacturaCompra,ajustarStock,registrarCompra,registrarProduccion,planificarCocina,crearPlato} from './servicios/cocina.js';
+import {asignarProveedor,consultarCocina,guardarReceta,consultarFacturaCompra,ajustarStock,registrarCompra,registrarProduccion,planificarCocina,crearPlato} from './servicios/cocina.js';
 import { servirFrontend } from './middleware/frontend.js';
 import {
   actualizarEstado,
@@ -91,7 +91,7 @@ export function serviciosDeAplicacion(pool, prisma = crearPrisma(pool)) {
       panelEquipo:u=>panelEquipo(pool,u), confirmarEntrega:(id,d,u)=>confirmarEntrega(pool,id,d,u),
       salud, servicios: () => servicios(prisma), productos: () => productos(pool),
       cotizar: (datos, usuarioId) => cotizar(pool, datos, usuarioId),
-      guardarPedido: (contacto, lineas, usuarioId) => guardarPedido(pool, contacto, lineas, usuarioId),
+      guardarPedido: (contacto, lineas, usuarioId, esperado) => guardarPedido(pool, contacto, lineas, usuarioId, esperado),
       iniciarSesion: (datos,contexto) => iniciarSesion(pool, datos,contexto),
       registrarCliente: (datos,contexto) => registrarCliente(pool, datos,contexto),
       obtenerSesion: token => obtenerSesion(pool, token),
@@ -106,6 +106,7 @@ export function serviciosDeAplicacion(pool, prisma = crearPrisma(pool)) {
       cambiarFactura:(id,a,u)=>cambiarFactura(pool,id,a,u),
       consultarCocina:()=>consultarCocina(pool),
       crearPlato:(d,u)=>crearPlato(pool,d,u),
+      asignarProveedor:d=>asignarProveedor(pool,d),
       guardarReceta:(d,u)=>guardarReceta(pool,d,u),
       consultarFacturaCompra:id=>consultarFacturaCompra(pool,id),
       ajustarStock:(d,u)=>ajustarStock(pool,d,u),

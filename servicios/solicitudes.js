@@ -34,13 +34,16 @@ export async function calcularPedido(db, contacto, lineas, exigirPlazo = true) {
   }
 }
 
-export function guardarPedido(pool, contacto, lineas, usuarioId = null) {
+export function guardarPedido(pool, contacto, lineas, usuarioId = null, totalEsperado) {
   return transaccion(pool, async db => {
     const { totales, detalles, resumen, limitePago } = await calcularPedido(db, contacto, lineas);
 
+    if (totalEsperado !== undefined && totalEsperado !== totales.totalCentavos) {
+      throw Object.assign(new SolicitudInvalida("Cambió el precio del carrito. Revisa el nuevo total antes de confirmar."), {estado:409});
+    }
     const cliente = await crearCliente(db, contacto, usuarioId);
     const id = await insertarPedido(db, cliente, contacto, totales.entregaCentavos, detalles, lineas, limitePago);
     await db.query('SELECT registrar_alta_solicitud($1)', [id]);
-    return { id, motivo: contacto.motivo ?? null, resumen };
+    return { id, totalCentavos: totales.totalCentavos, motivo: contacto.motivo ?? null, resumen };
   });
 }

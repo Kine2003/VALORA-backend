@@ -31,9 +31,12 @@ test('las propuestas, el pago y los avisos respetan la titularidad y los plazos'
     const producto=(await productos(db)).productos[0], oferta=producto.ofertas[0];
     const linea=crearLinea(producto,{tipoComida:oferta.tipoComida,menuId:oferta.menus[0].id,
       personas:2*oferta.minPersonas,extrasIds:[oferta.extras[0].id]});
-    const {id}=await guardarPedido(entorno,contacto,[linea],usuario.id);
+    await assert.rejects(guardarPedido(entorno,contacto,[linea],usuario.id,0),e=>e.estado===409);
+    const {id,totalCentavos}=await guardarPedido(entorno,contacto,[linea],usuario.id);
     const obtener=async()=> (await solicitudesCuenta(entorno,usuario)).solicitudes.find(p=>p.id===id);
     const original=await obtener();
+    assert.equal(original.totalCentavos,totalCentavos);
+    assert.equal(original.estadoPago,"PENDIENTE_PAGO");
     assert.equal(original.motivo,contacto.motivo);
     await assert.rejects(cambiarPedido(entorno,id,{contacto,lineas:[linea]},usuario),/Modifica al menos un dato/);
     const datos={contacto:{...contacto,nombre:'Ana Paz',motivo:'Desayuno de fin de año'},lineas:[{...linea,personas:linea.personas+1}]};
@@ -61,7 +64,12 @@ test('las propuestas, el pago y los avisos respetan la titularidad y los plazos'
     const consultarFacturas=async()=> (await facturasDelPedido(db,id,usuario)).facturas;
     assert.deepEqual(await consultarFacturas(),[]);
     await assert.rejects(pagarOrdenCliente(entorno,usuario,id,'EFECTIVO'));
+    await db.query('UPDATE lote_insumo SET bloqueado=1 WHERE id_insumo IN (SELECT id_insumo FROM composicion_opcion WHERE id_opcion=$1)',[linea.menuId]);
     await pagarOrdenCliente(entorno,usuario,id,'TRANSFERENCIA');
+    const faltantes=(await leerAvisos(db,usuario.id,true)).avisos.filter(a=>a.pedidoId===id && a.tipo==='INVENTARIO');
+    assert.equal(faltantes.length,1);
+    assert.match(faltantes[0].mensaje,/Falta para cocina/);
+    assert(!(await leerAvisos(db,usuario.id)).avisos.some(a=>a.id===faltantes[0].id));
     const [factura]=await consultarFacturas();
     assert.equal(factura.estado,'EMITIDA');
     assert.equal(factura.cliente,'Ana Paz');

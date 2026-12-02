@@ -45,6 +45,17 @@ async function auditada(pool, tipo, datos, usuario, accion) {
   });
 }
 
+export async function asignarProveedor(pool,datos) {
+  const proveedor=id(datos.idProveedor), ingrediente=id(datos.idInsumo);
+  return transaccion(pool,async db=>{
+    const result=await db.query(`INSERT INTO proveedor_insumo(id_proveedor,id_insumo,compra_minima_base,plazo_entrega_dias)
+      SELECT p.id_proveedor,i.id_insumo,0,0 FROM proveedor p CROSS JOIN insumo i WHERE p.id_proveedor=$1 AND i.id_insumo=$2 AND p.activo=1 AND i.activo=1
+      ON CONFLICT(id_proveedor,id_insumo) DO UPDATE SET activo=1`,[proveedor,ingrediente]);
+    if(!result.rowCount) throw new SolicitudInvalida('Selecciona un proveedor y un ingrediente activos.');
+    return {asignado:true};
+  });
+}
+
 export async function consultarCocina(pool) {
   const ingredientes = (await pool.query(`SELECT i.id_insumo::text AS id,i.nombre,i.costo_unitario::text AS "costoUnitario",i.alergenos_declarados AS alergenos,i.unidad_base AS unidad,i.activo, COALESCE((SELECT SUM(${saldo}) FROM lote_insumo l WHERE l.id_insumo=i.id_insumo AND ${vigentes}),0)::text AS stock FROM insumo i ORDER BY i.nombre,i.id_insumo`)).rows.map(i => ({ ...i, activo: i.activo === 1 }));
   const componentes = (await pool.query('SELECT c.id_opcion,c.id_insumo::text,c.cantidad_por_persona::text AS cantidad FROM composicion_opcion c JOIN insumo i USING(id_insumo) ORDER BY i.nombre,i.id_insumo')).rows;
@@ -61,7 +72,7 @@ export async function consultarCocina(pool) {
     return { idOpcion: r.id_opcion, nombre: r.nombre, alergenos:r.alergenos_declarados, paquete:r.paquete,tipoComida:r.tipoComida,tipo:r.tipo, activo: r.activo === 1, ingredientes: componentesReceta, capacidad: disponibles, listo: disponibles !== null && BigInt(disponibles) > 0n,
       desglose, factorVenta:r.factor_venta, precioManualCentavos:r.precio_manual_centavos ?? Number(r.tarifa_anterior) };
   });
-  const proveedores = (await pool.query('SELECT id_proveedor::text AS id,razon_social AS nombre,identificacion,contacto,telefono,correo,direccion FROM proveedor WHERE activo=1 ORDER BY razon_social')).rows;
+  const proveedores = (await pool.query('SELECT ARRAY(SELECT pi.id_insumo::text FROM proveedor_insumo pi WHERE pi.id_proveedor=proveedor.id_proveedor AND pi.activo=1) AS insumos,id_proveedor::text AS id,razon_social AS nombre,identificacion,contacto,telefono,correo,direccion FROM proveedor WHERE activo=1 ORDER BY razon_social')).rows;
   const paquetes=(await pool.query('SELECT id_paquete AS id,nombre FROM paquete WHERE activo=1 ORDER BY nombre')).rows;
   const tiposComida=(await pool.query('SELECT id_tipo_comida::text AS id,nombre FROM tipo_comida WHERE activo=1 ORDER BY id_tipo_comida')).rows;
   const lotes = (await pool.query(`SELECT l.id_lote::text AS id,l.id_insumo::text AS "idInsumo",l.codigo_lote AS "codigoLote",${saldo}::text AS stock FROM lote_insumo l WHERE ${vigentes} ORDER BY l.codigo_lote`)).rows;
@@ -94,40 +105,64 @@ export async function crearPlato(pool,datos,usuario) {
     if(conteo.n>=50)throw new SolicitudInvalida('Esta oferta admite hasta 50 platos de cada tipo; retira uno antes de añadir otro.');
     await db.query(`INSERT INTO opcion_paquete(id_opcion,id_paquete,id_tipo_comida,codigo,tipo,nombre,precio_adicional_centavos,alergenos_declarados)
       VALUES($1,$2,$3,$4,$5,$6,$7,$8)`,[idOpcion,paquete,tipoComida,codigo,datos.tipo,nombre,datos.precioAdicionalCentavos,alergenos]);
+    if (datos.ingredientes?.length) await escribirReceta(db,idOpcion,datos);
     await registrarOperacion(db, randomUUID(), 'PLATO', id(usuario.id), {idOpcion,nombre}, {creado:true});
-    return {idOpcion,creado:true,recetaPendiente:true};
+    return {idOpcion,creado:true,recetaPendiente:!datos.ingredientes?.length};
   });
 }
 
 export async function guardarReceta(pool, datos, usuario) {
   const opcion = texto(datos?.idOpcion, 200, 'Plato');
-  if (!Array.isArray(datos?.ingredientes) || datos.ingredientes.length > 200) throw new SolicitudInvalida('Lista de ingredientes inválida.');
-  const ingredientes = datos.ingredientes.map(i => ({ id: id(i.idInsumo), cantidad: formato(decimal(i.cantidad)) }));
-  if (new Set(ingredientes.map(i => i.id)).size !== ingredientes.length) throw new SolicitudInvalida('Un ingrediente está repetido.');
   return transaccion(pool, async cliente => {
-    if (!(await cliente.query('SELECT id_opcion FROM opcion_paquete WHERE id_opcion=$1 FOR UPDATE', [opcion])).rowCount) throw new SolicitudInvalida('El plato no existe.');
-    for (const ingrediente of ingredientes) {
-      const insumo = (await cliente.query('SELECT unidad_base FROM insumo WHERE id_insumo=$1 AND activo=1 FOR UPDATE', [ingrediente.id])).rows[0];
-      if (!insumo) throw new SolicitudInvalida('Un ingrediente no existe o está inactivo.');
-      if (!['G', 'ML', 'UNIDAD'].includes(insumo.unidad_base)) throw new SolicitudInvalida('Revisa la unidad del ingrediente: se admiten G, ML y UNIDAD.');
-    }
-    await cliente.query('DELETE FROM composicion_opcion WHERE id_opcion=$1', [opcion]);
-    for (const ingrediente of ingredientes) await cliente.query('INSERT INTO composicion_opcion VALUES($1,$2,$3)', [opcion, ingrediente.id, ingrediente.cantidad]);
-    await cliente.query("UPDATE opcion_paquete SET composicion_lista=$2,receta_origen=COALESCE(receta_origen,'COCINA') WHERE id_opcion=$1", [opcion, ingredientes.length ? 1 : 0]);
+    const ingredientes=await escribirReceta(cliente,opcion,datos);
     const resultado = { idOpcion: opcion, guardado: true, pendiente: !ingredientes.length };
     await registrarOperacion(cliente, randomUUID(), 'RECETA', id(usuario?.id), datos, resultado);
     return resultado;
   });
 }
 
+function cantidadReceta(valor) {
+  const fraccion = typeof valor === "string" && /^(\d{1,8})\/(\d{1,8})$/.exec(valor.trim());
+  if (!fraccion) return formato(decimal(valor));
+  const denominador=BigInt(fraccion[2]);
+  if (!denominador) throw new SolicitudInvalida("La fracción debe tener un denominador mayor que cero.");
+  return formato((BigInt(fraccion[1])*1000000n + denominador/2n)/denominador);
+}
+
+async function escribirReceta(cliente,opcion,datos) {
+  if (!Array.isArray(datos?.ingredientes) || datos.ingredientes.length > 200) throw new SolicitudInvalida('Lista de ingredientes inválida.');
+  const ingredientes = datos.ingredientes.map(i => ({ id: id(i.idInsumo), cantidad: cantidadReceta(i.cantidad), unidad:i.unidad }));
+  if (new Set(ingredientes.map(i => i.id)).size !== ingredientes.length) throw new SolicitudInvalida('Un ingrediente está repetido.');
+    if (!(await cliente.query('SELECT id_opcion FROM opcion_paquete WHERE id_opcion=$1 FOR UPDATE', [opcion])).rowCount) throw new SolicitudInvalida('El plato no existe.');
+    for (const ingrediente of ingredientes) {
+      const insumo = (await cliente.query('SELECT unidad_base FROM insumo WHERE id_insumo=$1 AND activo=1 FOR UPDATE', [ingrediente.id])).rows[0];
+      if (!insumo) throw new SolicitudInvalida('Un ingrediente no existe o está inactivo.');
+      ingrediente.cantidad = formato((decimal(ingrediente.cantidad)*factorUnidad(insumo.unidad_base,ingrediente.unidad)+500000n)/1000000n);
+      decimal(ingrediente.cantidad);
+      if (!['G', 'ML', 'UNIDAD'].includes(insumo.unidad_base)) throw new SolicitudInvalida('Revisa la unidad del ingrediente: se admiten G, ML y UNIDAD.');
+    }
+    await cliente.query('DELETE FROM composicion_opcion WHERE id_opcion=$1', [opcion]);
+    for (const ingrediente of ingredientes) await cliente.query('INSERT INTO composicion_opcion VALUES($1,$2,$3)', [opcion, ingrediente.id, ingrediente.cantidad]);
+    await cliente.query("UPDATE opcion_paquete SET composicion_lista=$2,receta_origen=COALESCE(receta_origen,'COCINA') WHERE id_opcion=$1", [opcion, ingredientes.length ? 1 : 0]);
+  return ingredientes;
+}
+
+function factorUnidad(base, unidad = base, contenido) {
+  if (unidad === 'PACA') return decimal(contenido);
+  const factores = { G:{G:'1',KG:'1000',LB:'453.59237'}, ML:{ML:'1',L:'1000'}, UNIDAD:{UNIDAD:'1',DOCENA:'12'} };
+  const factor = factores[base]?.[unidad];
+  if (!factor) throw new SolicitudInvalida('La presentación no corresponde a este ingrediente.');
+  return decimal(factor);
+}
+
 function validarLinea(datos) {
   const insumo = id(datos?.idInsumo);
   const cantidad = formato(decimal(datos?.cantidad)), precio = formato(decimal(datos?.precioUnitario, 4, true, 8), 4);
-  const lote = texto(datos?.codigoLote, 100, 'Lote');
+  const lote = datos?.codigoLote ? texto(datos.codigoLote, 100, 'Lote') : randomUUID();
   const vencimiento = datos?.fechaVencimiento || null;
   const fecha = vencimiento === null ? null : new Date(`${vencimiento}T00:00:00Z`);
   if (vencimiento !== null && (typeof vencimiento !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(vencimiento) || !Number.isFinite(fecha.getTime()) || fecha.toISOString().slice(0, 10) !== vencimiento)) throw new SolicitudInvalida('Fecha de vencimiento inválida.');
-  return {insumo,cantidad,precio,lote,vencimiento};
+  return {insumo,cantidad,precio,lote,vencimiento,unidad:datos.unidad,contenido:datos.contenido};
 }
 
 export async function registrarCompra(pool, datos, usuario) {
@@ -143,24 +178,27 @@ export async function registrarCompra(pool, datos, usuario) {
     const recepcion = (await cliente.query('INSERT INTO recepcion_compra(id_compra,id_recibido_por,numero_guia) VALUES($1,$2,$3) RETURNING id_recepcion', [compra, usuario.id, datos.referencia])).rows[0].id_recepcion;
     const factura = {idCompra:compra,numero:cabecera.numero,fecha:cabecera.fecha,proveedor:empresa.razon_social,identificacion:empresa.identificacion,lineas:[]};
     let total = 0n;
-    for (const {insumo,cantidad,precio,lote,vencimiento} of lineas) {
+    for (const linea of lineas) {
+      const {insumo,lote,vencimiento} = linea;
       const ingrediente = (await cliente.query('SELECT * FROM insumo WHERE id_insumo=$1 AND activo=1 FOR UPDATE', [insumo])).rows[0];
       if (!ingrediente) throw new SolicitudInvalida('El ingrediente no existe o está inactivo.');
       if (!['G', 'ML', 'UNIDAD'].includes(ingrediente.unidad_base)) throw new SolicitudInvalida('Revisa la unidad del ingrediente: se admiten G, ML y UNIDAD.');
       if (ingrediente.requiere_vencimiento && !vencimiento) throw new SolicitudInvalida('Este ingrediente requiere fecha de vencimiento.');
       if (vencimiento && !(await cliente.query('SELECT $1::date>=CURRENT_DATE AS valido', [vencimiento])).rows[0].valido) throw new SolicitudInvalida('El lote ya está vencido.');
-      const vinculo = await cliente.query(`INSERT INTO proveedor_insumo(id_proveedor,id_insumo,precio_referencia_base,plazo_entrega_dias,compra_minima_base)
-        VALUES($1,$2,$3,0,0) ON CONFLICT(id_proveedor,id_insumo) DO UPDATE SET precio_referencia_base=EXCLUDED.precio_referencia_base
-        WHERE proveedor_insumo.activo=1`,[proveedor,insumo,precio]);
+      const factor = factorUnidad(ingrediente.unidad_base,linea.unidad,linea.contenido);
+      const cantidad = formato((decimal(linea.cantidad)*factor+500000n)/1000000n);
+      decimal(cantidad);
+      const precio = formato((decimal(linea.precio,4,true)*1000000n+factor/2n)/factor,4);
+      const centavos = (decimal(linea.cantidad)*decimal(linea.precio,4,true)+50000000n)/100000000n;
+      const vinculo = await cliente.query('UPDATE proveedor_insumo SET precio_referencia_base=$3 WHERE id_proveedor=$1 AND id_insumo=$2 AND activo=1',[proveedor,insumo,precio]);
       if (!vinculo.rowCount) throw new SolicitudInvalida('La asociación del proveedor con este ingrediente está inactiva.');
-      const detalle = (await cliente.query('INSERT INTO detalle_compra(id_compra,id_insumo,cantidad_base,precio_unitario_base) VALUES($1,$2,$3,$4) RETURNING id_detalle_compra', [compra, insumo, cantidad, precio])).rows[0].id_detalle_compra;
+      const detalle = (await cliente.query('INSERT INTO detalle_compra(id_compra,id_insumo,cantidad_base,precio_unitario_base,importe_compra) VALUES($1,$2,$3,$4,$5) RETURNING id_detalle_compra', [compra, insumo, cantidad, precio,formato(centavos,2)])).rows[0].id_detalle_compra;
       const idLote = (await cliente.query('INSERT INTO lote_insumo(id_insumo,codigo_lote,id_proveedor,fecha_ingreso,fecha_vencimiento) VALUES($1,$2,$3,CURRENT_DATE,$4) RETURNING id_lote::text', [insumo, lote, proveedor, vencimiento])).rows[0].id_lote;
       await cliente.query("INSERT INTO kardex(id_lote,id_usuario,id_recepcion,id_detalle_compra,tipo,cantidad,motivo) VALUES($1,$2,$3,$4,'ENTRADA',$5,$6)", [idLote, usuario.id, recepcion, detalle, cantidad, `Compra ${datos.referencia}`]);
-      await cliente.query(`UPDATE insumo SET costo_unitario=(SELECT SUM(d.cantidad_base*d.precio_unitario_base)/SUM(d.cantidad_base)
+      await cliente.query(`UPDATE insumo SET costo_unitario=(SELECT SUM(COALESCE(d.importe_compra,d.cantidad_base*d.precio_unitario_base))/SUM(d.cantidad_base)
         FROM detalle_compra d JOIN compra c USING(id_compra) WHERE d.id_insumo=$1 AND c.estado='RECIBIDA') WHERE id_insumo=$1`,[insumo]);
-      const centavos = (decimal(cantidad)*decimal(precio,4,true)+50000000n)/100000000n;
       total += centavos;
-      factura.lineas.push({idLote,nombre:ingrediente.nombre,unidad:ingrediente.unidad_base,cantidad,precioUnitario:precio,codigoLote:lote,fechaVencimiento:vencimiento,subtotal:formato(centavos,2)});
+      factura.lineas.push({idLote,unidadCompra:linea.unidad||ingrediente.unidad_base,cantidadCompra:linea.cantidad,precioCompra:linea.precio,...(linea.contenido?{contenido:linea.contenido}:{}),nombre:ingrediente.nombre,unidad:ingrediente.unidad_base,cantidad,precioUnitario:precio,codigoLote:lote,fechaVencimiento:vencimiento,subtotal:formato(centavos,2)});
     }
     factura.total=formato(total,2);
     return { idCompra:compra,idLote:factura.lineas[0].idLote,cantidad:factura.lineas[0].cantidad,registrado:true,factura };

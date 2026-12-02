@@ -68,10 +68,23 @@ export async function metadatosGestion(pool, usuario) {
       const permisos = acceso(modelo, usuario);
       if (!permisos) continue;
       const { crear, editar, eliminar } = permisos;
+      const campos = await camposTabla(pool, modelo, permisos);
+      if (modelo.nombre === 'proveedor_insumo' && crear) {
+        const referencias = {
+          id_proveedor: 'SELECT id_proveedor AS id, razon_social AS nombre FROM proveedor WHERE activo=1 ORDER BY razon_social',
+          id_insumo: 'SELECT id_insumo AS id, nombre FROM insumo WHERE activo=1 ORDER BY nombre',
+        };
+        for (const campo of campos.filter(c => referencias[c.nombre])) {
+          campo.opciones = (await pool.query(referencias[campo.nombre])).rows;
+          campo.referencia = true;
+        }
+      }
+      const codigo = modelo.nombre === 'insumo' && campos.find(c => c.nombre === 'codigo');
+      if (codigo) codigo.identidad = true;
       tablas.push({
         nombre: modelo.nombre, etiqueta: modelo.nombre.replaceAll('_', ' '), claves: modelo.claves,
         cambiarEstado: modelo.nombre === 'solicitud' && usuario.roles.some(r => ['VENTAS_MARKETING','JEFE_OPERACIONES','ADMINISTRADOR','OPERACIONES'].includes(r)),
-        campos: await camposTabla(pool, modelo, permisos), crear, editar, eliminar,
+        campos, crear, editar, eliminar,
         motivo: crear || editar || eliminar ? '' : 'Esta tabla es de consulta. Los cambios se registran desde la operación correspondiente.',
       });
     }
@@ -148,6 +161,7 @@ export async function modificarTabla(pool, tabla, metodo, datos, usuario) {
   }
   if (!borrar && !Object.keys(valores).length) throw error('No hay cambios que guardar.');
   if (crear) {
+    if (tabla === 'insumo' && !valores.codigo) valores.codigo = 'INS-' + crypto.randomUUID();
     const falta = campos.find(c => c.editable && c.requerido && !Object.hasOwn(valores, c.nombre));
     if (falta) throw error(falta.nombre + ' es obligatorio.');
   }

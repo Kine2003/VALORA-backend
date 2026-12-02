@@ -25,7 +25,10 @@ function avisosVisibles(administrador) {
     FROM aviso_pedido a JOIN solicitud s USING(id_solicitud) JOIN cliente c USING(id_cliente)`;
   if (!administrador) return pedidos+' WHERE c.id_usuario=$1';
   return pedidos+` UNION ALL
-    SELECT 'i-'||id_operacion,'INVENTARIO',initcap(lower(tipo))||' registrada. Referencia '||referencia||'.',
+    SELECT 'a-'||a.id_auditoria,'INVENTARIO','Pedido pagado. Falta para cocina: '||(a.clave->>'faltantes'),
+      a.creado_en,s.id_solicitud::text,s.motivo,NULL,NULL FROM auditoria_admin a JOIN solicitud s ON s.id_solicitud::text=(a.clave->>'pedidoId')
+      WHERE a.recurso='faltante_pedido'
+    UNION ALL SELECT 'i-'||id_operacion,'INVENTARIO',initcap(lower(tipo))||' registrada. Referencia '||referencia||'.',
       fecha,NULL,NULL,NULL,CASE WHEN tipo='COMPRA' AND resultado ? 'factura' THEN resultado->>'idCompra' END FROM operacion_cocina
     UNION ALL SELECT 'a-'||id_auditoria,'INVENTARIO',
       CASE accion WHEN 'POST' THEN 'Alta de ' WHEN 'DELETE' THEN 'Baja de ' ELSE 'Actualización de ' END

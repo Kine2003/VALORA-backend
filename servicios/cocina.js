@@ -157,12 +157,13 @@ function factorUnidad(base, unidad = base, contenido) {
 
 function validarLinea(datos) {
   const insumo = id(datos?.idInsumo);
-  const cantidad = formato(decimal(datos?.cantidad)), precio = formato(decimal(datos?.precioUnitario, 4, true, 8), 4);
+  const cantidad = formato(decimal(datos?.cantidad, 2, false, 12), 2), precio = formato(decimal(datos?.precioUnitario, 2, true, 8), 4);
   const lote = datos?.codigoLote ? texto(datos.codigoLote, 100, 'Lote') : randomUUID();
+  const contenido = datos?.unidad === 'PACA' ? formato(decimal(datos?.contenido, 2, false, 12), 2) : datos?.contenido;
   const vencimiento = datos?.fechaVencimiento || null;
   const fecha = vencimiento === null ? null : new Date(`${vencimiento}T00:00:00Z`);
   if (vencimiento !== null && (typeof vencimiento !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(vencimiento) || !Number.isFinite(fecha.getTime()) || fecha.toISOString().slice(0, 10) !== vencimiento)) throw new SolicitudInvalida('Fecha de vencimiento inválida.');
-  return {insumo,cantidad,precio,lote,vencimiento,unidad:datos.unidad,contenido:datos.contenido};
+  return {insumo,cantidad,precio,lote,vencimiento,unidad:datos.unidad,contenido};
 }
 
 export async function registrarCompra(pool, datos, usuario) {
@@ -190,6 +191,8 @@ export async function registrarCompra(pool, datos, usuario) {
       decimal(cantidad);
       const precio = formato((decimal(linea.precio,4,true)*1000000n+factor/2n)/factor,4);
       const centavos = (decimal(linea.cantidad)*decimal(linea.precio,4,true)+50000000n)/100000000n;
+      await cliente.query(`INSERT INTO proveedor_insumo(id_proveedor,id_insumo,compra_minima_base,plazo_entrega_dias)
+        VALUES($1,$2,0,0) ON CONFLICT(id_proveedor,id_insumo) DO UPDATE SET activo=1`,[proveedor,insumo]);
       const vinculo = await cliente.query('UPDATE proveedor_insumo SET precio_referencia_base=$3 WHERE id_proveedor=$1 AND id_insumo=$2 AND activo=1',[proveedor,insumo,precio]);
       if (!vinculo.rowCount) throw new SolicitudInvalida('La asociación del proveedor con este ingrediente está inactiva.');
       const detalle = (await cliente.query('INSERT INTO detalle_compra(id_compra,id_insumo,cantidad_base,precio_unitario_base,importe_compra) VALUES($1,$2,$3,$4,$5) RETURNING id_detalle_compra', [compra, insumo, cantidad, precio,formato(centavos,2)])).rows[0].id_detalle_compra;
@@ -206,7 +209,7 @@ export async function registrarCompra(pool, datos, usuario) {
 }
 
 export async function ajustarStock(pool, datos, usuario) {
-  const lote=id(datos?.idLote), cantidad=formato(decimal(datos?.cantidad)), motivo=texto(datos?.motivo,500,'Motivo');
+  const lote=id(datos?.idLote), cantidad=formato(decimal(datos?.cantidad,2,false,12),2), motivo=texto(datos?.motivo,500,'Motivo');
   if (!['AJUSTE_E','AJUSTE_S'].includes(datos.tipo)) throw new SolicitudInvalida('Selecciona entrada o salida de ajuste.');
   return auditada(pool,'AJUSTE',datos,usuario,async cliente=>{
     const actual=(await cliente.query(`SELECT ${saldo} AS stock FROM lote_insumo l WHERE l.id_lote=$1 AND ${vigentes} FOR UPDATE OF l`,[lote])).rows[0];

@@ -7,6 +7,7 @@ import { actualizarPaquete, borrarPaquete, crearPaquete } from "../repositorios/
 import { catalogoAdmin } from "../modelos/catalogo.js";
 import { transaccion } from '../datos/postgres.js';
 import { validarValor,auditar } from './gestion.js';
+import { decimal, formato } from '../lib/cocina.js';
 
 export async function resumenAdmin(pool) {
   await cancelarVencidos(pool);
@@ -48,15 +49,94 @@ export async function actualizarEstado(pool, id, estado, usuario) {
   const codigo = String(estado ?? "").trim().toUpperCase();
   if (!ESTADOS.includes(codigo)) throw new SolicitudInvalida("Selecciona un estado válido para la solicitud.");
   const fila = await transaccion(pool,async db=>{
-    const {rows:[actual]}=await db.query('SELECT estado,tipo FROM solicitud WHERE id_solicitud=$1 FOR UPDATE',[identificador]);
+    await db.query('SELECT pg_advisory_xact_lock(7250419)');
+    const {rows:[actual]}=await db.query('SELECT estado,tipo,inventario_descontado_en FROM solicitud WHERE id_solicitud=$1 FOR UPDATE',[identificador]);
     if(!actual)return null;
     if(['ENTREGADA','CANCELADA','RECHAZADA'].includes(actual.estado)&&actual.estado!==codigo)throw new SolicitudInvalida('Una solicitud finalizada conserva su estado.');
+    if(actual.tipo==='PEDIDO' && ['EN_PROCESO','ENTREGADA'].includes(codigo) && !actual.inventario_descontado_en) {
+      await descontarInventarioPedido(db,identificador,usuario.id);
+    }
     const resultado=await cambiarEstadoSolicitud(db,identificador,codigo,usuario.id);
     if(actual.tipo==='COTIZACION' && actual.estado!==codigo) await avisar(db,identificador,'El estado de la cotización cambió a '+codigo.toLowerCase().replaceAll('_',' ')+'.');
     await auditar(db,usuario,'solicitud','ESTADO',{id_solicitud:identificador,anterior:actual.estado,nuevo:codigo});return resultado;
   });
   if (!fila) throw new SolicitudInvalida("La solicitud ya no existe.");
   return { id: String(fila.id_solicitud), estado: fila.estado };
+}
+
+async function descontarInventarioPedido(db, idPedido, idUsuario) {
+  const { rows: opciones } = await db.query(`
+    WITH porciones AS (
+      SELECT d.id_menu AS id_opcion,d.personas
+      FROM detalle_solicitud d WHERE d.id_solicitud=$1
+      UNION ALL
+      SELECT e.id_extra,d.personas
+      FROM detalle_solicitud d JOIN extra_solicitud e USING(id_detalle)
+      WHERE d.id_solicitud=$1
+    )
+    SELECT DISTINCT o.id_opcion,o.nombre
+    FROM porciones p JOIN opcion_paquete o USING(id_opcion)
+    WHERE o.consume_inventario=1
+      AND (o.composicion_lista=0 OR NOT EXISTS (
+        SELECT 1 FROM composicion_opcion c WHERE c.id_opcion=o.id_opcion
+      ))`,[idPedido]);
+  if(opciones.length) throw new SolicitudInvalida('La receta de '+opciones.map(o=>o.nombre).join(', ')+' está pendiente; completa sus ingredientes antes de iniciar el pedido.');
+
+  const { rows: demanda } = await db.query(`
+    WITH porciones AS (
+      SELECT d.id_menu AS id_opcion,d.personas
+      FROM detalle_solicitud d WHERE d.id_solicitud=$1
+      UNION ALL
+      SELECT e.id_extra,d.personas
+      FROM detalle_solicitud d JOIN extra_solicitud e USING(id_detalle)
+      WHERE d.id_solicitud=$1
+    )
+    SELECT i.id_insumo::text AS id,i.nombre,i.unidad_base AS unidad,
+           SUM(c.cantidad_por_persona*p.personas)::text AS necesario
+    FROM porciones p
+    JOIN opcion_paquete o USING(id_opcion)
+    JOIN composicion_opcion c USING(id_opcion)
+    JOIN insumo i USING(id_insumo)
+    WHERE o.consume_inventario=1
+    GROUP BY i.id_insumo,i.nombre,i.unidad_base
+    ORDER BY i.id_insumo`,[idPedido]);
+
+  const planes=[];
+  for(const ingrediente of demanda) {
+    if(ingrediente.unidad && !['G','ML','UNIDAD'].includes(ingrediente.unidad)) {
+      throw new SolicitudInvalida('La unidad del ingrediente '+ingrediente.nombre+' no permite descontar inventario.');
+    }
+    const necesario=decimal(ingrediente.necesario,6,false,8);
+    const { rows: lotes } = await db.query(`
+      SELECT l.id_lote::text AS id,
+             COALESCE((SELECT SUM(CASE WHEN k.tipo IN ('ENTRADA','AJUSTE_E') THEN k.cantidad ELSE -k.cantidad END)
+                       FROM kardex k WHERE k.id_lote=l.id_lote),0)::text AS stock
+      FROM lote_insumo l JOIN insumo i USING(id_insumo)
+      WHERE l.id_insumo=$1 AND i.activo=1 AND l.bloqueado=0
+        AND (l.fecha_vencimiento>=CURRENT_DATE OR (l.fecha_vencimiento IS NULL AND i.requiere_vencimiento=0))
+      ORDER BY l.fecha_vencimiento NULLS LAST,l.fecha_ingreso,l.id_lote
+      FOR UPDATE OF l`,[ingrediente.id]);
+    let restante=necesario;
+    const consumos=[];
+    for(const lote of lotes) {
+      const disponible=decimal(lote.stock,6,true,8);
+      if(disponible<=0n) continue;
+      const cantidad=disponible<restante?disponible:restante;
+      if(cantidad>0n) consumos.push({idLote:lote.id,cantidad});
+      restante-=cantidad;
+      if(restante===0n) break;
+    }
+    if(restante>0n) throw new SolicitudInvalida('No hay existencias suficientes de '+ingrediente.nombre+' ('+formato(restante)+' '+ingrediente.unidad+').');
+    planes.push(...consumos.map(consumo=>({...consumo,nombre:ingrediente.nombre})));
+  }
+
+  for(const consumo of planes) {
+    await db.query(`INSERT INTO kardex(id_lote,id_solicitud,id_usuario,tipo,cantidad,motivo)
+      VALUES($1,$2,$3,'SALIDA',$4,$5)`,[
+      consumo.idLote,idPedido,idUsuario,formato(consumo.cantidad),'Consumo de pedido #'+idPedido+' ('+consumo.nombre+')',
+    ]);
+  }
+  await db.query('UPDATE solicitud SET inventario_descontado_en=CURRENT_TIMESTAMP(6) WHERE id_solicitud=$1 AND inventario_descontado_en IS NULL',[idPedido]);
 }
 
 export async function catalogoAdministrable(pool) {

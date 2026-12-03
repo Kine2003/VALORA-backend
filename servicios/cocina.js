@@ -157,7 +157,7 @@ function factorUnidad(base, unidad = base, contenido) {
 
 function validarLinea(datos) {
   const insumo = id(datos?.idInsumo);
-  const cantidad = formato(decimal(datos?.cantidad, 2, false, 12), 2), precio = formato(decimal(datos?.precioUnitario, 2, true, 8), 4);
+  const cantidad = formato(decimal(datos?.cantidad, 2, false, 12), 2), precio = formato(decimal(datos?.precioUnitario, 2, true, 8)*100n, 4);
   const lote = datos?.codigoLote ? texto(datos.codigoLote, 100, 'Lote') : randomUUID();
   const contenido = datos?.unidad === 'PACA' ? formato(decimal(datos?.contenido, 2, false, 12), 2) : datos?.contenido;
   const vencimiento = datos?.fechaVencimiento || null;

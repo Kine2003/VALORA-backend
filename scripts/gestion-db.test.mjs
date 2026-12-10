@@ -66,7 +66,7 @@ try {
   await pool.query('UPDATE opcion_paquete SET composicion_lista=1 WHERE id_opcion=$1',[nuevoPlato.idOpcion]);
   const lotePrimero=(await pool.query('INSERT INTO lote_insumo(id_insumo,codigo_lote,id_proveedor,fecha_ingreso,fecha_vencimiento) VALUES($1,$2,$3,CURRENT_DATE,CURRENT_DATE+20) RETURNING id_lote',[id,'INV-A-'+sufijo,proveedorInventario.id_proveedor])).rows[0].id_lote;
   const loteSegundo=(await pool.query('INSERT INTO lote_insumo(id_insumo,codigo_lote,id_proveedor,fecha_ingreso,fecha_vencimiento) VALUES($1,$2,$3,CURRENT_DATE,CURRENT_DATE+10) RETURNING id_lote',[id,'INV-B-'+sufijo,proveedorInventario.id_proveedor])).rows[0].id_lote;
-  await pool.query("INSERT INTO kardex(id_lote,id_usuario,tipo,cantidad,motivo) VALUES($1,$2,'AJUSTE_E',3,'Stock de prueba'),($3,$2,'AJUSTE_E',20,'Stock de prueba')",[lotePrimero,u.id_usuario,loteSegundo]);
+  await pool.query("INSERT INTO kardex(id_lote,id_usuario,tipo,cantidad,motivo) VALUES($1,$2,'AJUSTE_E',20,'Stock de prueba'),($3,$2,'AJUSTE_E',3,'Stock de prueba')",[lotePrimero,u.id_usuario,loteSegundo]);
   const {rows:[pedidoEnProceso]}=await pool.query("INSERT INTO solicitud(id_cliente,tipo,estado,fecha_evento,hora_evento,entrega) VALUES($1,'PEDIDO','COTIZADA',CURRENT_DATE+60,'12:00','RETIRO') RETURNING id_solicitud",[cliente.id_cliente]);
   await pool.query('INSERT INTO detalle_solicitud(id_solicitud,id_menu,personas,precio_base_centavos,precio_menu_centavos) VALUES($1,$2,20,100,0)',[pedidoEnProceso.id_solicitud,nuevoPlato.idOpcion]);
   await actualizarEstado(pool,pedidoEnProceso.id_solicitud,'ENTREGADA',admin);

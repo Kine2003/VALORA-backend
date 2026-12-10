@@ -12,4 +12,6 @@ const remoto=execFileSync('git',['-C',destino,'remote','get-url','origin'],{enco
 if(remoto!==origen)throw Error('El directorio public no corresponde al repositorio autorizado.');
 execFileSync('git',['-C',destino,'fetch','--depth','1','origin',referencia],{stdio:'inherit'});
 execFileSync('git',['-C',destino,'checkout','--detach','FETCH_HEAD'],{stdio:'inherit'});
+execFileSync(process.execPath,[process.env.npm_execpath,'ci','--include=dev'],{cwd:destino,stdio:'inherit'});
+execFileSync(process.execPath,[process.env.npm_execpath,'run','build'],{cwd:destino,stdio:'inherit'});
 console.log('Frontend preparado; el servidor entrega la aplicación y la API bajo el mismo origen.');

@@ -191,8 +191,6 @@ export async function registrarCompra(pool, datos, usuario) {
       decimal(cantidad);
       const precio = formato((decimal(linea.precio,4,true)*1000000n+factor/2n)/factor,4);
       const centavos = (decimal(linea.cantidad)*decimal(linea.precio,4,true)+50000000n)/100000000n;
-      await cliente.query(`INSERT INTO proveedor_insumo(id_proveedor,id_insumo,compra_minima_base,plazo_entrega_dias)
-        VALUES($1,$2,0,0) ON CONFLICT(id_proveedor,id_insumo) DO UPDATE SET activo=1`,[proveedor,insumo]);
       const vinculo = await cliente.query('UPDATE proveedor_insumo SET precio_referencia_base=$3 WHERE id_proveedor=$1 AND id_insumo=$2 AND activo=1',[proveedor,insumo,precio]);
       if (!vinculo.rowCount) throw new SolicitudInvalida('La asociación del proveedor con este ingrediente está inactiva.');
       const detalle = (await cliente.query('INSERT INTO detalle_compra(id_compra,id_insumo,cantidad_base,precio_unitario_base,importe_compra) VALUES($1,$2,$3,$4,$5) RETURNING id_detalle_compra', [compra, insumo, cantidad, precio,formato(centavos,2)])).rows[0].id_detalle_compra;

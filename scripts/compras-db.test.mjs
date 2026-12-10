@@ -56,6 +56,10 @@ test('compras por lote, promedio ponderado, comprobante y ajuste de existencias'
     assert.equal(compraGramos.total,'50.00');
     assert.equal(compraGramos.lineas[0].subtotal,'50.00');
     assert.equal(compraGramos.lineas[0].precioUnitario,'1.0000');
+    const compraFraccionaria=await cantidadBase(gramos,'G','1','0.1234');
+    assert.equal(compraFraccionaria.total,'0.12');
+    assert.equal(compraFraccionaria.lineas[0].precioUnitario,'0.1234');
+    await assert.rejects(cantidadBase(gramos,'G','1','0.12345'));
     const arroz=await crearInsumo();
     await asignarProveedor(contexto,{idProveedor:proveedor,idInsumo:arroz});
     const kg=await cantidadBase(arroz,'KG','2','3.45');

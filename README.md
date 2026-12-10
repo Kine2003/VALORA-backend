@@ -53,7 +53,7 @@ Las escrituras usan JSON y el encabezado `Origin` configurado. El acceso JWT dur
 
 ## Reglas para la demostración
 
-Los pedidos tienen un nombre de evento. Sus avisos guardan los cambios y el estado de lectura por usuario. El cliente consulta sus avisos en `GET /api/v1/cuenta/avisos` y puede marcarlos como leídos. El administrador dispone de una bandeja de operación con la fecha, las personas, el importe y el estado del servicio.
+Los pedidos tienen un nombre de evento. Sus avisos guardan los cambios y el estado de lectura por usuario. El cliente consulta sus avisos en `GET /api/v1/cuenta/avisos` y puede marcarlos como leídos. El administrador dispone de una bandeja de operación con la fecha, las personas, el importe y el estado del servicio. El panel administrativo consulta `GET /api/v1/admin/avisos` y abre `GET /api/v1/admin/avisos/eventos` como un flujo SSE autenticado; PostgreSQL avisa de nuevos pedidos y movimientos de inventario, y el panel actualiza la bandeja sin recargar la página.
 
 Al confirmar un pago, PostgreSQL genera una factura de demostración con las líneas e importes del pedido. El titular puede consultarla en `GET /api/v1/cuenta/ordenes/:id/facturas`. El registro administrativo se consulta en `GET /api/v1/admin/facturas-pedido`; las correcciones de datos de facturación requieren un motivo. Si se revierte el pago, se conserva el comprobante anulado. El importe se origina en los datos del pedido pagado.
 
@@ -69,7 +69,7 @@ El checkout es una simulación. Tarjeta y transferencia dejan el estado de pago 
 
 ## Pruebas
 
-Usa `npm run validate`, `npm run prisma:validate` y `npm test` para validar código, esquema y contratos. Las pruebas de integración requieren una base local llamada `valora_operacion_pruebas`, migrada y sembrada, con credenciales en `DB_USER` y `DB_PASSWORD`. Ejecuta `npm run test:db` y `node scripts/cliente-db.test.mjs`. La prueba de cocina con existencias reales se activa con `COCINA_TEST_DATABASE_URL` apuntando a esa copia y `node --test scripts/cocina.test.mjs`. GitHub Actions prepara PostgreSQL desde cero para validar el procedimiento. La [guía de Prisma](prisma/README.md) detalla la adopción y la semilla.
+Usa `npm run validate`, `npm run prisma:validate` y `npm test` para validar código, esquema y contratos. Las pruebas de integración requieren una base local llamada `valora_operacion_pruebas`, migrada y sembrada, con credenciales en `DB_USER` y `DB_PASSWORD`. Si la cuenta de aplicación no puede borrar auditorías, configura también `MIGRATION_DB_USER` y `MIGRATION_DB_PASSWORD` para que la prueba de avisos retire sus registros temporales. Ejecuta `npm run test:db` y `node scripts/cliente-db.test.mjs`. La prueba de cocina con existencias reales se activa con `COCINA_TEST_DATABASE_URL` apuntando a esa copia y `node --test scripts/cocina.test.mjs`. GitHub Actions prepara PostgreSQL desde cero para validar el procedimiento. La [guía de Prisma](prisma/README.md) detalla la adopción y la semilla.
 
 Después de publicar, `node scripts/verificar-publicacion.mjs` comprueba la web y la API pública. La variable opcional `VALORA_REVISION_ESPERADA` permite exigir un commit concreto. Para verificar el personal, indica en `VALORA_ARCHIVO_EQUIPO` la ruta del archivo privado del propietario. Las cuentas de prueba entran y cierran sesión sin modificar pedidos o inventario. El script comprueba también las 29 tablas cuando recibe las credenciales del administrador en el entorno.
 

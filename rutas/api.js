@@ -32,6 +32,7 @@ const rutas = [
   [/^\/admin\/ordenes\/(\d+)\/cambios\/(\d+)\/(aprobar|rechazar)$/u, { metodo:'POST', soloAdmin:true, ejecutar:(api,_d,_p,u,[id,cambio,decision])=>api.revisarCambio(id,cambio,decision==='aprobar',u) }],
   ['/cuenta/avisos', { metodo:'GET', autenticado:true, ejecutar:(api,_d,_p,u)=>api.avisos(u.id) }],
   ['/admin/avisos', { metodo:'GET', soloAdmin:true, ejecutar:(api,_d,_p,u)=>api.avisos(u.id,true) }],
+  ['/admin/avisos/eventos', { metodo:'GET', soloAdmin:true, eventos:true, ejecutar:(api,_d,_p,_u,_k,respuesta)=>api.suscribirAvisos(respuesta) }],
   [/^\/admin\/avisos\/([ia])-([1-9]\d{0,17})\/registro$/u, { metodo:'GET', soloAdmin:true, ejecutar:(api,_d,_p,_u,[tipo,id])=>api.destinoAviso(tipo,id) }],
   ['/cuenta/avisos/leidos', { metodo:'POST', autenticado:true, ejecutar:(api,d,_p,u)=>api.marcarAvisosLeidos(u.id,d?.ids) }],
   ['/admin/avisos/leidos', { metodo:'POST', soloAdmin:true, ejecutar:(api,d,_p,u)=>api.marcarAvisosLeidos(u.id,d?.ids,true) }],
@@ -101,6 +102,10 @@ export async function atenderApi(peticion, respuesta, ruta, api) {
   const conCuerpo = ["POST","PATCH","DELETE"].includes(peticion.method);
   const sinCuerpo = elegida.definicion.cuerpoOpcional && !peticion.headers['transfer-encoding'] && !Number(peticion.headers['content-length']);
   const datos = conCuerpo && !sinCuerpo ? await leerJson(peticion) : undefined;
+  if (elegida.definicion.eventos) {
+    await elegida.definicion.ejecutar(api, datos, peticion, usuario, elegida.parametros, respuesta);
+    return true;
+  }
   const cuerpo = await elegida.definicion.ejecutar(api, datos, peticion, usuario, elegida.parametros,respuesta);
   json(respuesta, elegida.definicion.estado ?? 200, cuerpo);
   return true;

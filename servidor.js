@@ -1,5 +1,6 @@
 import { cambiarPedido, revisarCambio, cancelarVencidos, editarCotizacion } from './servicios/cambios-pedido.js';
 import { leerAvisos, marcarAvisosLeidos, destinoInventario } from './modulos/aviso_pedido/modelo.js';
+import { crearEmisorAvisos } from './modulos/aviso_pedido/eventos.js';
 import { facturasDelPedido, listarFacturasPedido, corregirFacturaPedido, anularFacturaPedido } from './servicios/facturas-pedido.js';
 import { panelEquipo, confirmarEntrega } from './servicios/equipo.js';
 import { createServer } from "node:http";
@@ -32,7 +33,7 @@ import { atenderApi } from "./rutas/api.js";
 
 export function crearServidor(serviciosApi) {
   const revision = process.env.RENDER_GIT_COMMIT || "";
-  return createServer(async (peticion, respuesta) => {
+  const servidor = createServer(async (peticion, respuesta) => {
     if (/^[a-f0-9]{40}$/u.test(revision)) respuesta.setHeader("X-Valora-Revision", revision);
     respuesta.setHeader("X-Content-Type-Options", "nosniff");
     respuesta.setHeader("X-Frame-Options", "DENY");
@@ -73,12 +74,17 @@ export function crearServidor(serviciosApi) {
       return json(respuesta, 500, { error: "No se pudo completar la operación. Intenta nuevamente." });
     }
   });
+  servidor.once("close", () => serviciosApi.cerrarEventosAvisos?.());
+  return servidor;
 }
 
 export function serviciosDeAplicacion(pool, prisma = crearPrisma(pool)) {
   const salud = async () => { await comprobarConexion(pool); await cancelarVencidos(pool); };
+  const emisorAvisos = crearEmisorAvisos(pool);
   return {
       avisos: async (id,administrador)=>{ await cancelarVencidos(pool); return leerAvisos(pool,id,administrador); },
+      suscribirAvisos: respuesta => emisorAvisos.suscribir(respuesta),
+      cerrarEventosAvisos: () => emisorAvisos.cerrar(),
       destinoAviso:(tipo,id)=>destinoInventario(pool,tipo,id),
       marcarAvisosLeidos: (id,ids,administrador)=>marcarAvisosLeidos(pool,id,ids,administrador),
       facturasDelPedido: (id,u)=>facturasDelPedido(pool,id,u),

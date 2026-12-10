@@ -26,7 +26,7 @@ Con `NODE_ENV=production`, tanto la API como Prisma Migrate verifican el certifi
 
 ## Migraciones y adopción
 
-La actualización del 30 de noviembre añade los costos unitarios y las tarifas editables de las recetas. Otra migración incorpora propuestas de cambio, avisos y la fecha límite de pago por pedido. El plazo se conserva nulo en los registros anteriores. Las operaciones con varios registros se realizan en una sola transacción. La carga inicial de recetas respeta las recetas que ya registró cocina.
+La actualización del 30 de noviembre añade los costos unitarios y las tarifas editables de las recetas. Otra migración incorpora propuestas de cambio, avisos y la fecha límite de pago por pedido. El plazo se conserva nulo en los registros anteriores. La migración `20261203000000_avisos_en_vivo` añade triggers que publican cambios de pedidos, cocina e inventario mediante `NOTIFY`, sin incluir datos del aviso en el evento. Las operaciones con varios registros se realizan en una sola transacción. La carga inicial de recetas respeta las recetas que ya registró cocina.
 
 El comando de compilación de Render ejecuta `npm ci && npm run frontend:build && npm run db:migrate`. En una instalación nueva, ejecuta también la semilla una vez para disponer del catálogo.
 

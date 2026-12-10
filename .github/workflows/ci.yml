@@ -55,6 +55,8 @@ jobs:
           export ADMIN_PASSWORD="$(openssl rand -hex 24)"
           npm run db:migrate
           npm run db:seed
+          # Render can provide an existing static directory without Git metadata.
+          mkdir -p public
           npm run frontend:build
       - name: Verificar flujos con PostgreSQL
         env:
